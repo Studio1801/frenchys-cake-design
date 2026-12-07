@@ -54,48 +54,95 @@ function Switch({ on, onClick, label }) {
 }
 
 /* ================= Order form ================= */
+const SCRATCH_STEPS = [['build', 'Build'], ['event', 'Event'], ['contact', 'Contact']];
+const START_SQ = [
+  { id: 's_size', step: 'build', label: 'Size', type: 'sizes', req: true, show: true, locked: true },
+  { id: 's_occasion', step: 'build', label: 'Occasion', type: 'chips', src: 'occasions', req: false, show: true },
+  { id: 's_cake', step: 'build', label: 'Cake', type: 'chips', src: 'cakes', req: true, show: true },
+  { id: 's_filling', step: 'build', label: 'Filling', type: 'chips', src: 'fills', req: true, show: true },
+  { id: 's_finish', step: 'build', label: 'Finish', type: 'priced', src: 'finishes', req: true, show: true },
+  { id: 's_color', step: 'build', label: 'Color', type: 'swatch1', src: 'colors', req: false, show: true },
+  { id: 's_extras', step: 'build', label: 'Extras', type: 'priced', src: 'extras', req: false, show: true },
+  { id: 's_diet', step: 'build', label: 'Dietary needs', type: 'priced', src: 'diets', req: false, show: false },
+  { id: 's_top', step: 'build', label: 'On top', type: 'text', req: false, show: true }
+];
+const START_SIZES = [['6 inch', 95, 14, 1], ['8 inch', 130, 24, 1], ['10 inch', 175, 38, 1], ['Two tier', 260, 38, 2], ['Three tier', 420, 75, 3], ['Four tier', 620, 125, 4]];
+const SINGLE = ['finish', 's_finish'];
+
+function CakeDraw({ size, color, flowers, berries, gold }) {
+  const tiers = size ? size[3] : 1;
+  const base = size && size[3] === 1 ? 70 + START_SIZES.findIndex((x) => x[0] === size[0]) * 14 : 96;
+  const fill = color || '#F4C6D2';
+  return (
+    <div className="fd-cake" aria-hidden="true">
+      {Array.from({ length: tiers }, (_, i) => tiers - 1 - i).map((i) => (
+        <span key={i} className="tier" style={{ width: base + i * 34 - (tiers - 1) * 6, height: 46, background: fill, boxShadow: gold ? 'inset 0 -6px 0 #C9A13B' : undefined }} />
+      ))}
+      <span className="plate" />
+      {flowers && <span className="fl" style={{ bottom: 48 + tiers * 46 - 16 }}>✿</span>}
+      {berries && <span className="br" style={{ bottom: 48 + tiers * 46 - 8 }}>●●●</span>}
+    </div>
+  );
+}
+
 export function OrderForm({ cakes, fills, paused, setToast }) {
   const [mode, setMode] = useState('edit');
+  const [form, setForm] = useState('design');
   const [sub, setSub] = useState('questions');
   const [qs, setQs] = useState(START_Q);
+  const [sqs, setSqs] = useState(START_SQ);
+  const [sizes, setSizes] = useState(START_SIZES);
   const [opts, setOpts] = useState(START_OPTS);
   const [designOn, setDesignOn] = useState({});
   const [zones, setZones] = useState(ZONES.map((z) => [...z, true]));
   const [rules, setRules] = useState({ deposit: 50, perDay: 3, reply: 'within a few hours', minServings: 10 });
-  const [intro, setIntro] = useState('Pick a design, make it yours, and Frenchy will text you a quote within a few hours.');
+  const [intro, setIntro] = useState({ design: 'Pick a design, make it yours, and Frenchy will text you a quote within a few hours.', scratch: 'Choose every layer, watch it come together, then send it for a quote.' });
   const [thanks, setThanks] = useState("Got it! Frenchy will text you a quote within a few hours. Nothing is charged until you say yes.");
   const [step, setStep] = useState('design');
   const [pick, setPick] = useState({});
 
-  const setQ = (id, patch) => setQs(qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
-  const shown = qs.filter((q) => q.show);
-  const priced = ['finishes', 'extras', 'diets'].reduce((a, k) => a + opts[k].filter((o) => o[1] > 0).length, 0) + zones.filter((z) => z[1] > 0 && z[2]).length;
+  const steps = form === 'design' ? STEPS : SCRATCH_STEPS;
+  const shared = qs.filter((q) => q.step === 'event' || q.step === 'contact');
+  const all = form === 'design' ? qs : [...sqs, ...shared];
+  const setQ = (id, patch) => (id.startsWith('s_') ? setSqs(sqs.map((q) => (q.id === id ? { ...q, ...patch } : q))) : setQs(qs.map((q) => (q.id === id ? { ...q, ...patch } : q))));
+  const switchForm = (f) => { setForm(f); setStep(f === 'design' ? 'design' : 'build'); if (sub === 'designs' || sub === 'sizes') setSub(f === 'design' ? 'designs' : 'sizes'); };
+  const shown = all.filter((q) => q.show);
+  const priced = ['finishes', 'extras', 'diets'].reduce((a, k) => a + opts[k].filter((o) => o[1] > 0).length, 0) + zones.filter((z) => z[1] > 0 && z[2]).length + (form === 'scratch' ? sizes.length : 0);
   const list = (src) => (src === 'cakes' ? cakes.filter((n) => !paused[n]).map((n) => [n, 0]) : src === 'fills' ? fills.filter((n) => !paused[n]).map((n) => [n, 0]) : opts[src]);
   const toggle = (id, v) => setPick({ ...pick, [id]: pick[id] === v ? null : v });
   const multi = (id, v) => { const cur = pick[id] || []; setPick({ ...pick, [id]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] }); };
-  const addOns = ['finish', 'extras', 'diet'].reduce((a, id) => {
-    const q = qs.find((x) => x.id === id); const v = pick[id];
-    if (!v || !q.show) return a;
-    const arr = Array.isArray(v) ? v : [v];
-    return a + arr.reduce((s, n) => s + ((opts[q.src].find((o) => o[0] === n) || [0, 0])[1]), 0);
+  const size = sizes.find((s) => s[0] === pick.s_size);
+  const addOns = shown.filter((q) => q.type === 'priced').reduce((a, q) => {
+    const v = pick[q.id]; if (!v) return a;
+    return a + (Array.isArray(v) ? v : [v]).reduce((s, n) => s + ((opts[q.src].find((o) => o[0] === n) || [0, 0])[1]), 0);
   }, 0) + ((zones.find((z) => z[0] === pick.how) || [0, 0])[1]);
+  const total = form === 'scratch' ? (size ? size[1] : 0) + addOns : addOns;
+  const colorHex = (opts.colors.find((c) => c[0] === pick.s_color) || [])[1];
+  const ex = pick.s_extras || [];
 
   const preview = (
     <div className="fd-prev">
       <div className="fd-prev-bar">
-        <span className="fd-dot" style={{ color: '#2E7D4F' }}><i style={{ background: '#2E7D4F' }} />Taking orders</span>
-        <a href="/#build" target="_blank" rel="noreferrer" className="fd-link" style={{ fontSize: 13.5 }}>Open the live form ↗</a>
+        <span className="fd-dot" style={{ color: '#2E7D4F' }}><i style={{ background: '#2E7D4F' }} />{form === 'design' ? 'Pick a design form' : 'Build from scratch form'}</span>
+        <a href={form === 'design' ? '/#build' : '/#scratch'} target="_blank" rel="noreferrer" className="fd-link" style={{ fontSize: 13.5 }}>Open the live form ↗</a>
       </div>
       <div className="fd-prev-steps">
-        {STEPS.map(([k, l], i) => <button key={k} type="button" aria-pressed={step === k} onClick={() => setStep(k)}>{i + 1}. {l}</button>)}
+        {steps.map(([k, l], i) => <button key={k} type="button" aria-pressed={step === k} onClick={() => setStep(k)}>{i + 1}. {l}</button>)}
       </div>
       <div className="fd-prev-body">
-        {step === 'design' && <p className="fd-prev-intro">{intro}</p>}
+        {step === steps[0][0] && <p className="fd-prev-intro">{intro[form]}</p>}
+        {step === 'build' && (
+          <div className="fd-cakebox">
+            <CakeDraw size={size} color={colorHex} flowers={ex.includes('Handmade sugar flowers')} berries={ex.includes('Fresh berries')} gold={ex.includes('Gold leaf')} />
+            <span className="serves">{size ? `serves ${size[2]}` : 'pick a size'}</span>
+            {pick.s_top && <span className="msg">{pick.s_top}</span>}
+          </div>
+        )}
         {shown.filter((q) => q.step === step).map((q) => (
           <div className="fd-pq" key={q.id}>
             <p className="fd-pq-l">{q.label}{q.req && <span style={{ color: '#B32359' }}> *</span>}
               {q.id === 'servings' && <small> Minimum {rules.minServings}</small>}
-              {q.id === 'extras' && <small> Priced per cake</small>}
+              {q.id.includes('extras') && <small> Priced per cake</small>}
             </p>
             {q.type === 'designs' && (
               <div className="fd-pdesigns">
@@ -104,11 +151,16 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
                 ))}
               </div>
             )}
+            {q.type === 'sizes' && (
+              <div className="fd-pchips">
+                {sizes.map(([n, p, sv]) => <button key={n} type="button" aria-pressed={pick.s_size === n} onClick={() => toggle('s_size', n)}>{n}<small> from ${p}, serves {sv}</small></button>)}
+              </div>
+            )}
             {q.type === 'upload' && <div className="fd-pupload">Tap to add a photo</div>}
             {(q.type === 'chips' || q.type === 'priced') && (
               <div className="fd-pchips">
                 {list(q.src).map(([n, p]) => {
-                  const m = q.type === 'priced' && q.id !== 'finish';
+                  const m = q.type === 'priced' && !SINGLE.includes(q.id);
                   const on = m ? (pick[q.id] || []).includes(n) : pick[q.id] === n;
                   return <button key={n} type="button" aria-pressed={on} onClick={() => (m ? multi(q.id, n) : toggle(q.id, n))}>{n}{p > 0 && <small> +${p}</small>}</button>;
                 })}
@@ -119,21 +171,38 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
                 {opts.colors.map(([n, c]) => <button key={n} type="button" aria-pressed={(pick.colors || []).includes(n)} onClick={() => multi('colors', n)}><i className="sw" style={{ background: c }} />{n}</button>)}
               </div>
             )}
+            {q.type === 'swatch1' && (
+              <div className="fd-swatches">
+                {opts.colors.map(([n, c]) => <button key={n} type="button" aria-label={n} title={n} aria-pressed={pick.s_color === n} onClick={() => toggle('s_color', n)} style={{ background: c }} />)}
+                {pick.s_color && <span className="fd-serif" style={{ fontSize: 18, fontStyle: 'italic' }}>{pick.s_color}</span>}
+              </div>
+            )}
             {q.type === 'how' && (
               <div className="fd-pchips">
                 {zones.filter((z) => z[2]).map(([n, p]) => <button key={n} type="button" aria-pressed={pick.how === n} onClick={() => toggle('how', n)}>{n}{p > 0 && <small> +${p}</small>}</button>)}
               </div>
             )}
-            {['text', 'number', 'date'].includes(q.type) && <input className="fd-in" type={q.type} placeholder={q.id === 'message' ? 'Happy 30th Dana' : ''} />}
+            {['text', 'number', 'date'].includes(q.type) && <input className="fd-in" type={q.type} value={q.id === 's_top' ? pick.s_top || '' : undefined} onChange={q.id === 's_top' ? (e) => setPick({ ...pick, s_top: e.target.value }) : undefined} placeholder={q.id.includes('top') || q.id === 'message' ? 'Happy 30th, Nadia' : ''} />}
             {q.type === 'textarea' && <textarea className="fd-in" rows={3} placeholder="Colors, theme, allergies, a photo you love" />}
           </div>
         ))}
         {step === 'contact' && <p className="fd-prev-intro" style={{ marginTop: 6 }}>After they send it: "{thanks}"</p>}
       </div>
       <div className="fd-prev-foot">
-        <span><small>Add-ons so far</small><b className="fd-serif" style={{ fontSize: 22, fontWeight: 400 }}>{addOns ? `+$${addOns}` : '$0'}</b></span>
-        <button type="button" className="fd-btn primary sm" onClick={() => { const i = STEPS.findIndex((s) => s[0] === step); if (i < 3) setStep(STEPS[i + 1][0]); else setToast('Preview only. Real requests land in Quote requests.'); }}>{step === 'contact' ? 'Send for a quote' : 'Next'}</button>
+        <span><small>{form === 'scratch' ? 'Starting price' : 'Add-ons so far'}</small><b className="fd-serif" style={{ fontSize: 22, fontWeight: 400 }}>{total ? `${form === 'scratch' ? '' : '+'}$${total}` : '$0'}</b></span>
+        <button type="button" className="fd-btn primary sm" onClick={() => { const i = steps.findIndex((s) => s[0] === step); if (i < steps.length - 1) setStep(steps[i + 1][0]); else setToast('Preview only. Real requests land in Quote requests.'); }}>{step === 'contact' ? 'Send for a quote' : 'Next'}</button>
       </div>
+    </div>
+  );
+
+  const formSwitch = (
+    <div className="fd-forms" role="tablist" aria-label="Which form">
+      {[['design', 'Pick a design', 'Customer starts from one of your cakes, then tweaks it.', '/images/sugar-flower-garden.jpg'], ['scratch', 'Build from scratch', 'Customer picks size, cake, filling, finish, color and extras.', null]].map(([k, t, d, img]) => (
+        <button key={k} type="button" role="tab" aria-selected={form === k} onClick={() => switchForm(k)}>
+          {img ? <img src={img} alt="" /> : <span className="mini"><CakeDraw size={START_SIZES[3]} color="#F4C6D2" flowers /></span>}
+          <span><b>{t}</b><small>{d}</small></span>
+        </button>
+      ))}
     </div>
   );
 
@@ -142,16 +211,17 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
       <div className="fd-head">
         <div>
           <h1 className="fd-h1">Order form</h1>
-          <p className="fd-sub">The "Design your cake" form on your site. Change a question, a price or a flavor and the preview updates right away.</p>
+          <p className="fd-sub">Your site has two ways to order. Change a question, a price or a flavor and the preview updates right away.</p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="fd-seg" style={{ flex: 'none' }}>{[['edit', 'Edit form'], ['view', 'Customer view']].map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}</div>
-          <button type="button" className="fd-btn" onClick={() => { navigator.clipboard?.writeText(window.location.origin + '/#build'); setToast('Form link copied. Paste it in your Instagram bio.'); }}>Copy form link</button>
+          <button type="button" className="fd-btn" onClick={() => { navigator.clipboard?.writeText(window.location.origin + (form === 'design' ? '/#build' : '/#scratch')); setToast('Form link copied. Paste it in your Instagram bio.'); }}>Copy form link</button>
         </div>
       </div>
+      {formSwitch}
 
-      {mode === 'view' ? <div style={{ maxWidth: 620, margin: '24px auto 0' }}>{preview}</div> : (
-        <div className="fd-split" style={{ marginTop: 24, alignItems: 'start' }}>
+      {mode === 'view' ? <div style={{ maxWidth: 620, margin: '20px auto 0' }}>{preview}</div> : (
+        <div className="fd-split" style={{ marginTop: 16, alignItems: 'start' }}>
           <section className="fd-box" style={{ padding: 0, overflow: 'hidden' }}>
             <div className="fd-stats">
               <div><b className="fd-serif">{shown.length}</b><small>questions</small></div>
@@ -160,13 +230,14 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
               <div><b className="fd-serif">~{Math.max(2, Math.round(shown.length / 5))} min</b><small>to fill out</small></div>
             </div>
             <div className="fd-ed-tabs">
-              {[['questions', 'Questions'], ['designs', 'Designs'], ['options', 'Options and prices'], ['rules', 'Rules'], ['words', 'Wording']].map(([k, l]) => <button key={k} type="button" aria-pressed={sub === k} onClick={() => setSub(k)}>{l}</button>)}
+              {[['questions', 'Questions'], form === 'design' ? ['designs', 'Designs'] : ['sizes', 'Sizes and prices'], ['options', 'Options'], ['rules', 'Rules'], ['words', 'Wording']].map(([k, l]) => <button key={k} type="button" aria-pressed={sub === k} onClick={() => setSub(k)}>{l}</button>)}
             </div>
             <div style={{ padding: '6px 20px 20px' }}>
-              {sub === 'questions' && STEPS.map(([k, l], i) => (
+              {sub === 'questions' && steps.map(([k, l], i) => (
                 <div key={k} style={{ marginTop: 16 }}>
                   <h2 className="fd-serif" style={{ margin: 0, fontSize: 23 }}>Step {i + 1}. {l}</h2>
-                  {qs.filter((q) => q.step === k).map((q) => (
+                  {(k === 'event' || k === 'contact') && <p className="fd-note" style={{ margin: '2px 0 0' }}>Same on both forms.</p>}
+                  {all.filter((q) => q.step === k).map((q) => (
                     <div className="fd-qrow" key={q.id} style={{ opacity: q.show ? 1 : 0.5 }}>
                       <input className="fd-qlabel" value={q.label} aria-label="Question" onChange={(e) => setQ(q.id, { label: e.target.value })} />
                       {q.locked ? <span className="fd-tag">Always asked</span> : (
@@ -189,14 +260,31 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
                       <Switch on={designOn[k] !== false} label={`Show ${n}`} onClick={() => setDesignOn({ ...designOn, [k]: designOn[k] === false })} />
                     </div>
                   ))}
-                  <p className="fd-note">Add or swap photos in the Cake photos tab.</p>
+                  <p className="fd-note">Add or swap photos in Website, Cake photos.</p>
+                </>
+              )}
+
+              {sub === 'sizes' && (
+                <>
+                  <p className="fd-note">The starting price customers see for each size. Finish, extras and delivery add on top.</p>
+                  {sizes.map(([n, p, sv, t], i) => (
+                    <div className="fd-row" key={i}>
+                      <input className="fd-qlabel" value={n} aria-label="Size name" onChange={(e) => setSizes(sizes.map((x, j) => (j === i ? [e.target.value, x[1], x[2], x[3]] : x)))} />
+                      <span style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 'none' }}>
+                        <label className="fd-mini">serves<input inputMode="numeric" value={sv} style={{ width: 34 }} onChange={(e) => setSizes(sizes.map((x, j) => (j === i ? [x[0], x[1], Number(e.target.value.replace(/\D/g, '')), x[3]] : x)))} /></label>
+                        <label className="fd-mini">from $<input inputMode="numeric" value={p} onChange={(e) => setSizes(sizes.map((x, j) => (j === i ? [x[0], Number(e.target.value.replace(/\D/g, '')), x[2], x[3]] : x)))} /></label>
+                        <button type="button" className="fd-round sm" aria-label={`Remove ${n}`} onClick={() => setSizes(sizes.filter((_, j) => j !== i))}>×</button>
+                      </span>
+                    </div>
+                  ))}
+                  <button type="button" className="fd-btn sm" style={{ marginTop: 12 }} onClick={() => setSizes([...sizes, ['New size', 150, 20, 1]])}>Add a size</button>
                 </>
               )}
 
               {sub === 'options' && (
                 <>
-                  <p className="fd-note">Flavors and fillings come from Menu and hours. Set a price to charge extra, or leave it at $0.</p>
-                  {['finishes', 'extras', 'diets', 'occasions', 'budgets', 'colors', 'heard'].map((src) => (
+                  <p className="fd-note">Shared by both forms. Flavors and fillings come from Website, Menu and hours. Set a price to charge extra, or leave it at $0.</p>
+                  {['finishes', 'extras', 'diets', 'colors', 'occasions', 'budgets', 'heard'].map((src) => (
                     <OptList key={src} title={SRC_NAMES[src]} items={opts[src]} priced={['finishes', 'extras', 'diets'].includes(src)} color={src === 'colors'}
                       onChange={(items) => setOpts({ ...opts, [src]: items })} />
                   ))}
@@ -226,18 +314,18 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
                       </span>
                     </div>
                   ))}
-                  <p className="fd-note">Notice needed and days off are set in Menu and hours.</p>
+                  <p className="fd-note">Both forms follow these. Notice needed and days off are set in Website, Menu and hours.</p>
                 </>
               )}
 
               {sub === 'words' && (
                 <>
-                  <h3 className="fd-ed-h">Top of the form</h3>
-                  <textarea className="fd-in" rows={3} value={intro} onChange={(e) => setIntro(e.target.value)} />
+                  <h3 className="fd-ed-h">Top of the {form === 'design' ? 'pick a design' : 'build from scratch'} form</h3>
+                  <textarea className="fd-in" rows={3} value={intro[form]} onChange={(e) => setIntro({ ...intro, [form]: e.target.value })} />
                   <h3 className="fd-ed-h">After they send it</h3>
                   <textarea className="fd-in" rows={3} value={thanks} onChange={(e) => setThanks(e.target.value)} />
                   <h3 className="fd-ed-h">Text they get with your quote</h3>
-                  <textarea className="fd-in" rows={4} defaultValue={`Hi {name}, it's Frenchy! Your {design} for {date} comes to {price}. A ${rules.deposit}% deposit holds your date. Want me to send the link?`} />
+                  <textarea className="fd-in" rows={4} defaultValue={`Hi {name}, it's Frenchy! Your {cake} for {date} comes to {price}. A ${rules.deposit}% deposit holds your date. Want me to send the link?`} />
                   <p className="fd-note">Words in curly brackets fill in by themselves.</p>
                 </>
               )}
