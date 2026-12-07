@@ -26,7 +26,7 @@ const BUDGETS = ['Under $150', '$150–$300', '$300–$600', '$600+'];
 const STEPS = [{ id: 'design', label: 'Design' }, { id: 'customize', label: 'Customize' }, { id: 'event', label: 'Event' }, { id: 'contact', label: 'Contact' }];
 const NUM = ['I', 'II', 'III', 'IV'];
 
-function w(word) { return `calc(${(word.length * 0.44).toFixed(2)}em + 20px)`; }
+function w(word) { return `calc(${(word.length * 0.5).toFixed(2)}em + 24px)`; }
 function borough(z) {
   if (!/^\d{5}$/.test(z)) return '';
   const n = parseInt(z, 10);

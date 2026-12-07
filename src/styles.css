@@ -23,6 +23,12 @@ body{margin:0}
 @media (prefers-reduced-motion:reduce){.fade{animation:none}.design .ph{transition:none}}
 
 
+/* Scratch */
+
+body{margin:0}
+.tier{transition:width .45s cubic-bezier(.2,.8,.2,1),background .35s ease}
+
+
 /* Dashboard */
 
 body{margin:0;background:#FFF4F6}
