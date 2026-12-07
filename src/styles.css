@@ -1,0 +1,36 @@
+/* Main */
+
+body{margin:0;background:#FFF4F6}
+a{color:#9E1F4E}a:hover{color:#6E1535}
+.pill{transition:background .2s ease,color .2s ease}.pill:hover{background:#B32359 !important;color:#FFF4F6 !important}
+.solid:hover{background:#8E1A45 !important}
+.card img,.card .ph{transition:transform .5s ease}.card:hover .ph{transform:scale(1.03)}
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.marquee{animation:marquee 32s linear infinite}
+@media (prefers-reduced-motion:reduce){.marquee{animation:none}}
+
+
+/* Builder */
+
+body{margin:0}
+.pick select{appearance:none;-webkit-appearance:none;background:transparent;border:0;outline:none;cursor:pointer}
+.pick select:focus-visible{outline:1px dashed #B32359;outline-offset:4px}
+.line input::placeholder,.line textarea::placeholder{color:#C98FA2;font-style:italic}
+.line input:focus,.line textarea:focus{outline:none;border-bottom-color:#B32359 !important}
+.design .ph{transition:transform .6s cubic-bezier(.2,.7,.2,1)}.design:hover .ph{transform:scale(1.035)}
+.design:hover .go{text-decoration:underline}
+.fade{animation:fade .4s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none}.design .ph{transition:none}}
+
+
+/* Dashboard */
+
+body{margin:0;background:#FFF4F6}
+.line input:focus{outline:none;border-bottom-color:#B32359 !important}
+.row:hover{background:#FFF8FA}
+.fade{animation:fade .35s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.tabs::-webkit-scrollbar{display:none}
+@media (max-width:700px){.wide-only{display:none !important}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none}}
+
+
