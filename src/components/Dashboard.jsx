@@ -24,6 +24,14 @@ const START_ORDERS = [
 
   { id: 20, name: 'Grace Adeyemi', item: 'Baptism lace cake, 40 servings', inside: 'Vanilla, white chocolate', m: 12, d: 5, time: '1pm', total: 320, status: 'done', how: 'Delivery, Crown Heights 11213', phone: '(347) 555-0110', email: 'grace.a@gmail.com', note: '' },
   { id: 21, name: 'Victoria Bennett', item: 'Birthday cake, 20 servings', inside: 'Guava, cream cheese', m: 12, d: 4, time: '3pm', total: 175, status: 'done', how: 'Pickup', phone: '(917) 555-0193', email: 'vbennett@gmail.com', note: '', visits: 2 },
+  { id: 23, name: 'Natia Davis', item: 'Butterfly cascade, 2 tiers', inside: 'Strawberry, cream cheese', m: 11, d: 28, time: '11am', total: 310, status: 'done', how: 'Pickup', phone: '(347) 555-0122', email: 'natia.d@gmail.com', note: '', via: 'Site' },
+  { id: 24, name: 'Teri Ross', item: 'Birthday cake, 24 servings', inside: 'Chocolate, salted caramel', m: 11, d: 27, time: '2pm', total: 205, status: 'done', how: 'Pickup', phone: '(718) 555-0145', email: 'teri.ross@gmail.com', note: '', visits: 2 },
+  { id: 25, name: 'Kingsley Events', item: 'Thanksgiving dessert table cake', inside: 'Carrot, cream cheese', m: 11, d: 25, time: '9am', total: 380, status: 'done', how: 'Delivery, Park Slope 11215', phone: '(212) 555-0170', email: 'hello@kingsleyevents.com', note: '' },
+  { id: 26, name: 'Sumbo Okafor', item: 'Pie trio for Thanksgiving', inside: 'Sweet potato, peach', m: 11, d: 25, time: '12pm', total: 95, status: 'done', how: 'Pickup', phone: '(347) 555-0141', email: 'sumbo.o@gmail.com', note: '' },
+  { id: 27, name: 'Lina Torres', item: 'Engagement cake, 30 servings', inside: 'Vanilla, crème brûlée', m: 11, d: 21, time: '4pm', total: 330, status: 'done', how: 'Pickup', phone: '(718) 555-0119', email: 'lina.torres@gmail.com', note: '' },
+  { id: 28, name: 'Darnell Hughes', item: 'Number cake "40"', inside: 'Black velvet, cream cheese', m: 11, d: 14, time: '1pm', total: 240, status: 'done', how: 'Pickup', phone: '(917) 555-0188', email: 'darnell.h@gmail.com', note: '' },
+  { id: 30, name: 'Amara Joseph', item: 'Baptism lace cake, 40 servings', inside: 'Vanilla, white chocolate', m: 1, d: 9, time: '11am', total: 330, status: 'baking', how: 'Pickup', phone: '(347) 555-0184', email: 'nadia.j@gmail.com', note: "Nadia's daughter. Booked after Christmas." },
+  { id: 31, name: 'Sumbo Okafor', item: "Jayden's birthday cake", inside: 'Red velvet, cream cheese', m: 1, d: 9, time: '2pm', total: 195, status: 'quoted', how: 'Pickup', phone: '(347) 555-0141', email: 'sumbo.o@gmail.com', note: 'Same as every year.', visits: 5 },
   { id: 22, name: 'Marcus Bell', item: 'Graduation cake, 30 servings', inside: 'Chocolate, salted caramel', m: 12, d: 2, time: '12pm', total: 230, status: 'done', how: 'Pickup', phone: '(646) 555-0150', email: 'marcus.bell@gmail.com', note: '' }
 ];
 
@@ -49,7 +57,7 @@ const NEXT = { quoted: 'Mark deposit paid', baking: 'Mark ready', ready: 'Mark p
 
 const TABS = [
   ['week', 'This week'], ['requests', 'Quote requests'], ['calendar', 'Calendar'], ['orders', 'All orders'],
-  ['form', 'Order form'], ['site', 'Website'], ['customers', 'Customers'], ['money', 'Financials']
+  ['holiday', 'Holiday menu'], ['form', 'Order form'], ['site', 'Website'], ['customers', 'Customers'], ['money', 'Financials']
 ];
 
 const WEEK = [7, 8, 9, 10, 11, 12];
@@ -76,6 +84,13 @@ const sortKey = (o) => dateOf(o).getTime();
 const first = (n) => n.split(' ')[0];
 const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const isWeek = (o) => o.m === 12 && WEEK.includes(o.d);
+const DAYS_OFF = ['12-25', '1-1'];
+const addDays = (date, n) => { const d = new Date(date); d.setDate(d.getDate() + n); return d; };
+const sameDay = (o, date) => o.m === date.getMonth() + 1 && o.d === date.getDate();
+const mdLabel = (date) => `${MONTHS[date.getMonth()]} ${date.getDate()}`;
+const STORE = 'frenchy-studio-v3';
+const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } };
+const VIA = ['Site', 'Text', 'Instagram DM', 'Phone call', 'Walk-in'];
 const isPast = (o) => sortKey(o) < sortKey(TODAY);
 
 function useHashTab() {
@@ -108,18 +123,22 @@ function Ring({ pct, size = 120, stroke = 12, color = '#B32359', track = '#F6D6D
 
 export default function Dashboard() {
   const [tab, go] = useHashTab();
-  const seed = () => START_ORDERS.map((o) => ({ ...o, mail: [], log: [], ...(SEED_MAIL[o.id] || {}) }));
-  const [orders, setOrders] = useState(seed);
-  const [auto, setAuto] = useState({ quote: true, book: true, dep: true, day: true, ready: false, thx: true });
+  const seed = () => START_ORDERS.map((o) => ({ via: ({ 2: 'Phone call', 4: 'Walk-in', 6: 'Instagram DM', 10: 'Text', 21: 'Instagram DM', 24: 'Text', 26: 'Walk-in', 31: 'Text', 8: 'Phone call' })[o.id] || 'Site', ...o, mail: [], log: [], ...(SEED_MAIL[o.id] || {}) }));
+  const saved = React.useMemo(load, []);
+  const [orders, setOrders] = useState(() => saved?.orders || seed());
+  const [auto, setAuto] = useState(() => saved?.auto || { quote: true, book: true, dep: true, day: true, ready: false, thx: true });
+  const [holiday, setHoliday] = useState(() => saved?.holiday || HOLIDAY_START);
+  const [showNew, setShowNew] = useState(false);
   const [showAuto, setShowAuto] = useState(false);
   const [composeFor, setComposeFor] = useState(null);
   const [open, setOpen] = useState(null);
   const [toast, setToast] = useState('');
   const [taking, setTaking] = useState(true);
-  const [paused, setPaused] = useState({ Mango: true, 'Eggnog mousse': true });
+  const [paused, setPaused] = useState(() => saved?.paused || { Mango: true, 'Eggnog mousse': true });
+  useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify({ orders, auto, paused, holiday })); } catch (e) { /* storage off */ } }, [orders, auto, paused, holiday]);
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
-  useEffect(() => { const k = (e) => { if (e.key === 'Escape') { setOpen(null); setShowAuto(false); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+  useEffect(() => { const k = (e) => { if (e.key === 'Escape') { setOpen(null); setShowAuto(false); setShowNew(false); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
 
   const update = (id, patch) => setOrders((all) => all.map((o) => (o.id === id ? { ...o, ...(typeof patch === 'function' ? patch(o) : patch) } : o)));
   const addMail = (id, m, extra = {}) => update(id, (o) => ({ mail: [...(o.mail || []), { id: 'm' + Date.now() + Math.random(), at: nowLabel(), dir: 'out', st: 'Delivered', ...m }], ...(typeof extra === 'function' ? extra(o) : extra) }));
@@ -154,7 +173,8 @@ export default function Dashboard() {
   const soon = () => setToast('That part is next on the build list.');
   const requests = orders.filter((o) => o.status === 'request');
   const current = open ? orders.find((o) => o.id === open) : null;
-  const ctx = { orders, update, advance, setOpen, setToast, soon, go, paused, setPaused, mail, auto, setShowAuto, composeFor, setComposeFor };
+  const addOrder = (o) => { const id = Date.now(); setOrders((all) => [...all, { id, mail: [], log: [[`Added by hand (${o.via})`, `Dec ${TODAY.d}`]], ...o }]); setToast(`${first(o.name)}'s order is in.`); setOpen(id); };
+  const ctx = { orders, update, advance, setOpen, setToast, soon, go, paused, setPaused, mail, auto, setShowAuto, composeFor, setComposeFor, setShowNew, holiday, setHoliday };
 
   return (
     <div className="fd">
@@ -193,15 +213,17 @@ export default function Dashboard() {
         {tab === 'orders' && <AllOrders {...ctx} />}
         {tab === 'customers' && <Customers {...ctx} />}
         {tab === 'money' && <Money {...ctx} />}
+        {tab === 'holiday' && <Holiday {...ctx} />}
         {tab === 'form' && <OrderForm cakes={CAKES} fills={FILLS} {...ctx} />}
         {tab === 'site' && <SiteTab {...ctx} />}
         <footer className="fd-foot">
-          <span>Sample orders for this demo, not real customers. Real requests would come straight from your quote form.</span>
-          <button type="button" className="fd-linkbtn" onClick={() => { setOrders(seed()); setToast('Demo reset.'); }}>Reset demo</button>
+          <span>Sample orders for this demo, not real customers. Your changes are saved in this browser. Real requests would come straight from your quote form.</span>
+          <button type="button" className="fd-linkbtn" onClick={() => { try { localStorage.removeItem(STORE); } catch (e) { /* ignore */ } setOrders(seed()); setHoliday(HOLIDAY_START); setToast('Demo reset.'); }}>Reset demo</button>
         </footer>
       </main>
 
-      {current && <Drawer o={current} {...ctx} />}
+      {current && <Drawer key={current.id} o={current} {...ctx} />}
+      {showNew && <NewOrder close={() => setShowNew(false)} add={(o) => { addOrder(o); setShowNew(false); }} />}
       {showAuto && <AutoModal auto={auto} setAuto={setAuto} close={() => setShowAuto(false)} />}
       {toast && <div className="fd-toast" role="status">{toast}</div>}
     </div>
@@ -209,10 +231,13 @@ export default function Dashboard() {
 }
 
 /* ---------- This week ---------- */
-function Week({ orders, advance, setOpen, update, setToast, go, soon, setShowAuto, setComposeFor }) {
+function Week({ orders, advance, setOpen, update, setToast, go, setShowAuto, setComposeFor, setShowNew }) {
   const [filter, setFilter] = useState(null);
-  const [cap, setCap] = useState({ 7: 2, 8: 3, 9: 3, 10: 3, 11: 3, 12: 4 });
-  const week = orders.filter(isWeek);
+  const [off, setOff] = useState(0);
+  const [cap, setCap] = useState({ '12-7': 2, '12-12': 4 });
+  const mon = addDays(new Date(2026, 11, 7), off * 7);
+  const days = [0, 1, 2, 3, 4, 5].map((i) => addDays(mon, i));
+  const week = orders.filter((o) => !o.declined && days.some((d) => sameDay(o, d)));
   const requests = orders.filter((o) => o.status === 'request' && o.rv !== 'asked');
   const waiting = orders.filter((o) => o.status === 'request' && o.rv === 'asked');
   const steps = FLOW.map((k) => ({ k, n: k === 'request' ? requests.length : week.filter((o) => o.status === k).length }));
@@ -225,12 +250,13 @@ function Week({ orders, advance, setOpen, update, setToast, go, soon, setShowAut
     <div className="fd-fade">
       <div className="fd-head">
         <div>
-          <h1 className="fd-h1">This week, Dec 7</h1>
-          <p className="fd-sub">{due.length} cakes to hand over Dec 7 to Dec 12. Pickups 10am to 5pm at 1333 Remsen Ave.</p>
+          <h1 className="fd-h1">{off === 0 ? 'This week' : off === 1 ? 'Next week' : off === -1 ? 'Last week' : 'Week of'}, {mdLabel(mon)}</h1>
+          <p className="fd-sub">{due.length} cake{due.length === 1 ? '' : 's'} to hand over {mdLabel(mon)} to {mdLabel(days[5])}. Pickups 10am to 5pm at 1333 Remsen Ave.{off !== 0 && <> <button type="button" className="fd-linkbtn" onClick={() => setOff(0)}>Back to this week</button></>}</p>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <button type="button" className="fd-round" aria-label="Last week" onClick={soon}>‹</button>
-          <button type="button" className="fd-round" aria-label="Next week" onClick={soon}>›</button>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" className="fd-round" aria-label="Last week" onClick={() => setOff(off - 1)}>‹</button>
+          <button type="button" className="fd-round" aria-label="Next week" onClick={() => setOff(off + 1)}>›</button>
+          <button type="button" className="fd-btn primary" onClick={() => setShowNew(true)}>New order</button>
           <button type="button" className="fd-btn" onClick={() => setShowAuto(true)}>Automatic messages</button>
         </div>
       </div>
@@ -248,13 +274,16 @@ function Week({ orders, advance, setOpen, update, setToast, go, soon, setShowAut
 
       <div className="fd-board">
         <div className="fd-days">
-          {WEEK.map((d) => {
-            const list = week.filter((o) => o.d === d).sort((a, b) => (a.time > b.time ? 1 : -1));
-            const date = new Date(2026, 11, d), max = cap[d], done = list.length;
+          {days.map((date) => {
+            const key = `${date.getMonth() + 1}-${date.getDate()}`, d = key;
+            const isToday = key === `${TODAY.m}-${TODAY.d}`;
+            if (DAYS_OFF.includes(key)) return <section key={key} className="fd-day" style={{ background: '#F7F1F3' }}><h2 className="fd-serif" style={{ margin: 0, fontSize: 24 }}>{DOW[date.getDay()]}</h2><p style={{ margin: '2px 0 0', fontSize: 13, color: '#8A4459' }}>{mdLabel(date)}, day off</p></section>;
+            const list = week.filter((o) => sameDay(o, date)).sort((a, b) => (a.time > b.time ? 1 : -1));
+            const max = cap[key] || 3, done = list.length;
             return (
-              <section key={d} className={'fd-day' + (d === TODAY.d ? ' today' : '')}>
-                <h2 className="fd-serif" style={{ margin: 0, fontSize: 24 }}>{d === TODAY.d ? 'Today' : DOW[date.getDay()]}</h2>
-                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#8A4459' }}>Dec {d}</p>
+              <section key={key} className={'fd-day' + (isToday ? ' today' : '')}>
+                <h2 className="fd-serif" style={{ margin: 0, fontSize: 24 }}>{isToday ? 'Today' : DOW[date.getDay()]}</h2>
+                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#8A4459' }}>{mdLabel(date)}</p>
                 <div className="fd-cap">
                   <span><b>{done}</b> / {max} {max - done > 0 ? <span className="muted">{max - done} open</span> : <span style={{ color: '#B32359' }}>full</span>}</span>
                   <span className="fd-pm">
@@ -266,7 +295,7 @@ function Week({ orders, advance, setOpen, update, setToast, go, soon, setShowAut
                 {list.length === 0 && <p style={{ margin: '14px 2px 4px', fontSize: 14, color: '#8A4459', lineHeight: 1.45 }}>Nothing yet. Still open on your form.</p>}
                 {list.map((o) => (
                   <button key={o.id} type="button" className={'fd-card' + (o.status === 'quoted' ? ' attn' : '')} style={{ opacity: filter && filter !== o.status ? 0.3 : 1 }} onClick={() => setOpen(o.id)}>
-                    <span className="fd-card-top"><span className="fd-serif" style={{ fontSize: 19 }}>{o.time || 'Time not set'}</span><b className="fd-serif" style={{ fontSize: 19, fontWeight: 400 }}>{money(o.total)}</b></span>
+                    <span className="fd-card-top"><span className="fd-serif" style={{ fontSize: 19 }}>{o.time || 'Time not set'}</span><b className="fd-serif" style={{ fontSize: 19, fontWeight: 400 }}>{o.total ? money(o.total) : 'To quote'}</b></span>
                     <span className="fd-card-name">{o.name}</span>
                     <span className="fd-card-item">{o.item}</span>
                     <Bars status={o.status} />
@@ -394,31 +423,34 @@ function Requests({ orders, update, setToast, mail, setOpen, setComposeFor }) {
 }
 
 /* ---------- Calendar ---------- */
-function Calendar({ orders, setOpen, soon }) {
-  const offset = new Date(2026, 11, 1).getDay();
-  const cells = Array.from({ length: 35 }, (_, i) => i - offset + 1);
-  const dec = orders.filter((o) => o.m === 12 && !o.declined);
+function Calendar({ orders, setOpen }) {
+  const MS = [11, 12, 1, 2];
+  const [mi, setMi] = useState(1);
+  const m = MS[mi], yr = m <= 6 ? 2027 : 2026, mdays = new Date(yr, m, 0).getDate();
+  const offset = new Date(yr, m - 1, 1).getDay();
+  const cells = Array.from({ length: Math.ceil((offset + mdays) / 7) * 7 }, (_, i) => i - offset + 1);
+  const dec = orders.filter((o) => o.m === m && !o.declined);
   const total = dec.filter((o) => o.status !== 'request').reduce((a, o) => a + o.total, 0);
   return (
     <div className="fd-fade">
       <div className="fd-head">
         <div>
-          <h1 className="fd-h1">December</h1>
-          <p className="fd-sub">{dec.length} cakes this month, {money(total)} booked. Sundays closed. Dec 25 off.</p>
+          <h1 className="fd-h1">{['', 'January', 'February', '', '', '', '', '', '', '', 'November', 'December'][m]} {yr}</h1>
+          <p className="fd-sub">{dec.length} cake{dec.length === 1 ? '' : 's'} this month, {money(total)} booked. Sundays closed.{m === 12 ? ' Dec 25 off.' : m === 1 ? ' Jan 1 off.' : ''}</p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="fd-round" aria-label="November" onClick={soon}>‹</button>
-          <button type="button" className="fd-round" aria-label="January" onClick={soon}>›</button>
+          <button type="button" className="fd-round" aria-label="Last month" disabled={mi === 0} style={{ opacity: mi === 0 ? 0.4 : 1 }} onClick={() => setMi(mi - 1)}>‹</button>
+          <button type="button" className="fd-round" aria-label="Next month" disabled={mi === MS.length - 1} style={{ opacity: mi === MS.length - 1 ? 0.4 : 1 }} onClick={() => setMi(mi + 1)}>›</button>
         </div>
       </div>
       <div className="fd-legend">{['request', 'quoted', 'baking', 'ready', 'done'].map((k) => <Dot key={k} status={k} />)}</div>
       <div className="fd-cal">
         {DOW.map((d) => <div key={d} className="fd-cal-h">{d.slice(0, 3)}</div>)}
         {cells.map((d, i) => {
-          const valid = d >= 1 && d <= 31, sun = i % 7 === 0, off = d === 25;
+          const valid = d >= 1 && d <= mdays, sun = i % 7 === 0, off = DAYS_OFF.includes(`${m}-${d}`);
           const list = valid ? dec.filter((o) => o.d === d) : [];
           return (
-            <div key={i} className={'fd-cal-c' + (!valid ? ' out' : '') + (valid && (sun || off) ? ' closed' : '') + (d === TODAY.d ? ' today' : '')}>
+            <div key={i} className={'fd-cal-c' + (!valid ? ' out' : '') + (valid && (sun || off) ? ' closed' : '') + (m === TODAY.m && d === TODAY.d ? ' today' : '')}>
               {valid && <span className="num">{d}</span>}
               {valid && (sun || off) && <span className="fd-closed">{off ? 'Day off' : 'Closed'}</span>}
               {list.map((o) => (
@@ -433,7 +465,7 @@ function Calendar({ orders, setOpen, soon }) {
 }
 
 /* ---------- All orders ---------- */
-function AllOrders({ orders, setOpen }) {
+function AllOrders({ orders, setOpen, setShowNew }) {
   const [view, setView] = useState('upcoming');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState({ k: 'date', dir: 1 });
@@ -467,6 +499,7 @@ function AllOrders({ orders, setOpen }) {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <input className="fd-search" placeholder="Search orders" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search orders" />
           <button type="button" className="fd-btn" onClick={download}>Download sheet</button>
+          <button type="button" className="fd-btn primary" onClick={() => setShowNew(true)}>New order</button>
         </div>
       </div>
       <div className="fd-subtabs">
@@ -474,18 +507,18 @@ function AllOrders({ orders, setOpen }) {
       </div>
       <div className="fd-tablewrap">
         <table className="fd-table">
-          <thead><tr><th className="n">#</th>{th('date', 'Date')}<th>Time</th>{th('name', 'Customer')}{th('status', 'Status')}{th('total', 'Total', 'r')}<th>Phone</th><th>Item</th><th>Inside</th><th>Getting it home</th></tr></thead>
+          <thead><tr><th className="n">#</th>{th('date', 'Date')}<th>Time</th>{th('name', 'Customer')}{th('status', 'Status')}{th('total', 'Total', 'r')}<th>Phone</th><th>Item</th><th>Inside</th><th>Getting it home</th><th>Came in by</th></tr></thead>
           <tbody>
             {rows.map((o, i) => (
               <tr key={o.id} onClick={() => setOpen(o.id)}>
                 <td className="n">{i + 1}</td><td>{shortDate(o)}</td><td className={o.time ? '' : 'muted'}>{o.time || 'Not set'}</td>
                 <td><b>{o.name}</b></td><td><Dot status={o.status} /></td><td className="r">{o.total ? money(o.total) : <span className="muted">To quote</span>}</td>
-                <td>{o.phone}</td><td>{o.item}</td><td>{o.inside}</td><td>{o.how}</td>
+                <td>{o.phone}</td><td>{o.item}</td><td>{o.inside}</td><td>{o.how}</td><td>{o.via || 'Site'}</td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={10} className="muted" style={{ padding: 24 }}>No orders here.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={11} className="muted" style={{ padding: 24 }}>No orders here.</td></tr>}
           </tbody>
-          <tfoot><tr><td className="n" /><td colSpan={9}><b>{rows.length} orders, {money(sum)}</b> <span className="muted">{money(paid)} paid, {money(sum - paid)} still to collect</span></td></tr></tfoot>
+          <tfoot><tr><td className="n" /><td colSpan={10}><b>{rows.length} orders, {money(sum)}</b> <span className="muted">{money(paid)} paid, {money(sum - paid)} still to collect</span></td></tr></tfoot>
         </table>
       </div>
     </div>
@@ -493,7 +526,18 @@ function AllOrders({ orders, setOpen }) {
 }
 
 /* ---------- Customers ---------- */
-function Customers({ setToast, soon }) {
+function Customers({ setToast, orders, setOpen }) {
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('spent');
+  const people = Object.values(orders.filter((o) => !o.declined).reduce((a, o) => {
+    const k = o.email; const c = a[k] || (a[k] = { name: o.name, email: o.email, phone: o.phone, n: 0, spent: 0, last: o, via: o.via || 'Site', next: null });
+    c.n += 1; if (o.status !== 'request' && o.status !== 'quoted') c.spent += o.total;
+    if (isPast(o) || o.status === 'done') { if (sortKey(o) > sortKey(c.last) || !(isPast(c.last) || c.last.status === 'done')) c.last = o; }
+    if (!isPast(o) && o.status !== 'done' && (!c.next || sortKey(o) < sortKey(c.next))) c.next = o;
+    return a;
+  }, {}));
+  const list = people.filter((c) => (c.name + c.email + c.phone).toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'orders' ? b.n - a.n : b.spent - a.spent));
   const [done, setDone] = useState({});
   const send = (id, msg) => { setDone({ ...done, [id]: true }); setToast(msg); };
   const regulars = [['Lina Torres', 5, 1840], ['Sumbo Okafor', 4, 720], ['Nadia Joseph', 3, 410], ['Ritsuko Brown', 2, 420], ['Victoria Bennett', 2, 350], ['Teri Ross', 2, 330]];
@@ -522,7 +566,7 @@ function Customers({ setToast, soon }) {
               <span className="fd-serif" style={{ fontSize: 19 }}>{money(t)}</span>
             </div>
           ))}
-          <button type="button" className="fd-more" onClick={soon}>See all 58 customers ›</button>
+          <button type="button" className="fd-more" onClick={() => document.getElementById('all-customers')?.scrollIntoView({ behavior: 'smooth' })}>See all customers ›</button>
         </section>
       </div>
       <h2 className="fd-serif" style={{ margin: '36px 0 14px', fontSize: 28 }}>Easy wins this week</h2>
@@ -540,12 +584,36 @@ function Customers({ setToast, soon }) {
           </section>
         ))}
       </div>
+      <div id="all-customers" className="fd-head" style={{ marginTop: 40 }}>
+        <h2 className="fd-serif" style={{ margin: 0, fontSize: 28 }}>All customers <span style={{ fontFamily: "'Hanken Grotesk', sans-serif", fontSize: 14, color: '#8A4459' }}>{people.length}</span></h2>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <input className="fd-search" placeholder="Search name, phone or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search customers" />
+          <div className="fd-seg" style={{ flex: 'none' }}>{[['spent', 'Top spenders'], ['orders', 'Most orders'], ['name', 'A to Z']].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div>
+        </div>
+      </div>
+      <div className="fd-tablewrap">
+        <table className="fd-table">
+          <thead><tr><th>Customer</th><th className="r">Orders</th><th className="r">Spent</th><th>Last cake</th><th>Next up</th><th>Phone</th><th>Came in by</th></tr></thead>
+          <tbody>
+            {list.map((c) => (
+              <tr key={c.email} onClick={() => setOpen((c.next || c.last).id)}>
+                <td><span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="fd-av">{initials(c.name)}</span><b>{c.name}</b>{c.n > 1 && <span className="fd-new" style={{ background: '#2E7D4F' }}>Regular</span>}</span></td>
+                <td className="r">{c.n}</td><td className="r">{money(c.spent)}</td>
+                <td>{c.last.item.split(',')[0]}, {MONTHS[c.last.m - 1]} {c.last.d}</td>
+                <td>{c.next ? <><Dot status={c.next.status} /> {MONTHS[c.next.m - 1]} {c.next.d}</> : <span className="muted">Nothing booked</span>}</td>
+                <td>{c.phone}</td><td>{c.via}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 /* ---------- Financials ---------- */
-function Money({ orders }) {
+function Money({ orders, holiday, setOpen }) {
+  const holidaySales = holiday.orders.reduce((a, o) => a + hTotal(holiday, o), 0);
   const [month, setMonth] = useState(12);
   const [goal, setGoal] = useState(5000);
   const dec = orders.filter((o) => o.m === 12 && o.status !== 'request' && !o.declined);
@@ -580,6 +648,18 @@ function Money({ orders }) {
   const avg = dec.length ? decTotal / dec.length : 0;
   const deliveries = dec.filter((o) => o.how.startsWith('Delivery')).length;
 
+  const allM = orders.filter((o) => o.m === month && !o.declined && o.status !== 'request');
+  const mdays = new Date(month <= 6 ? 2027 : 2026, month, 0).getDate();
+  const weeks = [1, 8, 15, 22, 29].filter((d) => d <= mdays).map((d) => {
+    const end = Math.min(d + 6, mdays), list = allM.filter((o) => o.d >= d && o.d <= end);
+    const b = month === 12 || list.length ? list.reduce((a, o) => a + o.total, 0) : Math.round(total / 4.3);
+    const p = month === 12 || list.length ? list.filter((o) => o.status !== 'quoted').reduce((a, o) => a + o.total, 0) : b;
+    return { l: `${MONTHS[month - 1]} ${d} to ${end}`, b, p, n: list.length || (month === 12 ? 0 : Math.round(b / 235)), top: list[0] };
+  });
+  const wmax = Math.max(1, ...weeks.map((w) => w.b));
+  const srcs = VIA.map((v) => { const l = orders.filter((o) => (o.via || 'Site') === v && !o.declined); return [v === 'Site' ? 'Your website' : v, l.length, l.reduce((a, o) => a + o.total, 0)]; }).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const srcMax = Math.max(1, ...srcs.map((x) => x[1]));
+  const flav = Object.entries(orders.reduce((a, o) => { const f = (o.inside || '').split(',')[0]; if (f && !['Shop order', 'Not picked yet'].includes(f)) a[f] = (a[f] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
   return (
     <div className="fd-fade">
       <div className="fd-split">
@@ -632,10 +712,39 @@ function Money({ orders }) {
           ['#4A1F2E', 'Cakes', month === 12 ? dec.length : Math.round(total / 235), 'Custom and shop orders'],
           ['#9E1F4E', 'Average cake', money(month === 12 ? avg : 235), 'Per order'],
           ['#1D6E7A', 'Deliveries', month === 12 ? deliveries : 7, 'Across NYC'],
-          ['#B32359', 'Tasting boxes', month === 12 ? '$390' : '$325', '6 boxes at $65']
+          ['#B32359', 'Holiday preorders', month === 12 ? cents(holidaySales) : '$0', month === 12 ? `${holiday.orders.length} orders, Dec 22 to 24` : 'None this month']
         ].map(([c, a, b, s]) => (
           <div className="fd-tile" key={a}><span className="fd-dot" style={{ color: '#4A1F2E' }}><i style={{ background: c }} />{a}</span><span className="fd-serif" style={{ fontSize: 32, lineHeight: 1.2 }}>{b}</span><small>{s}</small></div>
         ))}
+      </div>
+      <div className="fd-split" style={{ marginTop: 16 }}>
+        <section className="fd-box">
+          <h2 className="fd-serif fd-h2">Week by week <small>{MONTHS[month - 1]}, by pickup date</small></h2>
+          <div className="fd-weeks">
+            {weeks.map((w) => (
+              <button key={w.l} type="button" className="fd-wk" onClick={() => w.top && setOpen(w.top.id)} aria-label={`${w.l}: ${money(w.b)} booked, ${money(w.p)} paid`}>
+                <span className="v">{w.b ? money(w.b) : ''}</span>
+                <span className="col"><i className="b" style={{ height: `${(w.b / wmax) * 100}%` }} /><i className="p" style={{ height: `${(w.p / wmax) * 100}%` }} /></span>
+                <span className="l">{w.l}</span><small>{w.n} cake{w.n === 1 ? '' : 's'}</small>
+              </button>
+            ))}
+          </div>
+          <div className="fd-key" style={{ color: '#8A4459' }}><span><i style={{ background: '#4F1427' }} />Paid</span><span><i style={{ background: '#F4C6D2' }} />Booked, not paid yet</span></div>
+        </section>
+        <section className="fd-box">
+          <h2 className="fd-serif fd-h2">Where orders come from</h2>
+          {srcs.map(([k, n, t]) => (
+            <div key={k} style={{ padding: '8px 0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14.5 }}><b>{k}</b><span>{n} order{n === 1 ? '' : 's'}, {money(t)}</span></div>
+              <div className="fd-meter" style={{ marginTop: 6 }}><i style={{ width: `${(n / srcMax) * 100}%`, background: '#B32359' }} /></div>
+            </div>
+          ))}
+          <h3 className="fd-ed-h">Pickup or delivery</h3>
+          <div className="fd-kv"><span>Pickup at the shop</span><b>{allM.filter((o) => !o.how.startsWith('Delivery')).length}</b></div>
+          <div className="fd-kv"><span>Delivery and setup</span><b>{allM.filter((o) => o.how.startsWith('Delivery')).length}</b></div>
+          <h3 className="fd-ed-h">Most asked flavors</h3>
+          <div className="fd-opts">{flav.map(([f, n]) => <span key={f} className="fd-opt" style={{ paddingRight: 13 }}>{f} <small style={{ color: '#8A4459' }}>{n}</small></span>)}</div>
+        </section>
       </div>
     </div>
   );
@@ -703,16 +812,29 @@ function Menu({ setToast, paused, setPaused }) {
 }
 
 /* ---------- Cake photos ---------- */
-function Gallery({ soon, setToast }) {
+function Gallery({ setToast }) {
+  const [added, setAdded] = useState([]);
+  const fileRef = React.useRef(null);
+  const onFiles = (e) => { const fs = [...e.target.files].filter((f) => f.type.startsWith('image/')); if (!fs.length) return; setAdded([...fs.map((f) => [URL.createObjectURL(f), f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ')]), ...added]); setToast(`${fs.length} photo${fs.length > 1 ? 's' : ''} added. Give ${fs.length > 1 ? 'them' : 'it'} a name.`); e.target.value = ''; };
   const [hidden, setHidden] = useState({ 'christmas-fruit-cake': true });
   const [best, setBest] = useState({ 'sugar-flower-garden': true, 'red-rose-cascade': true, 'royal-crown': true });
   return (
     <div className="fd-fade">
       <div className="fd-head">
         <div><h1 className="fd-h1">Cake photos</h1><p className="fd-sub">The designs customers pick from on your site. Star the ones you want up front.</p></div>
-        <button type="button" className="fd-btn primary" onClick={soon}>Add photos</button>
+        <button type="button" className="fd-btn primary" onClick={() => fileRef.current?.click()}>Add photos</button>
+        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFiles} />
       </div>
       <div className="fd-gallery">
+        {added.map(([url, n], i) => (
+          <figure key={url}>
+            <img src={url} alt={n} />
+            <figcaption>
+              <span style={{ minWidth: 0, flex: 1 }}><input className="fd-qlabel" value={n} aria-label="Photo name" onChange={(e) => setAdded(added.map((x, j) => (j === i ? [x[0], e.target.value] : x)))} /><small>New, on the site</small></span>
+              <button type="button" className="fd-linkbtn" onClick={() => setAdded(added.filter((_, j) => j !== i))}>Remove</button>
+            </figcaption>
+          </figure>
+        ))}
         {PHOTOS.map(([k, n]) => (
           <figure key={k} style={{ opacity: hidden[k] ? 0.45 : 1 }}>
             <img src={`/images/${k}.jpg`} alt={n} />
@@ -812,8 +934,11 @@ function Composer({ o, k0, onSend, onCancel }) {
 }
 
 /* ---------- Order drawer ---------- */
-function Drawer({ o, advance, setOpen, go, mail, auto, composeFor, setComposeFor }) {
+function Drawer({ o, advance, setOpen, go, mail, auto, composeFor, setComposeFor, update, setToast }) {
   const F = first(o.name);
+  const [edit, setEdit] = useState(null);
+  const startEdit = () => setEdit({ item: o.item, inside: o.inside, date: `${o.m <= 6 ? 2027 : 2026}-${String(o.m).padStart(2, '0')}-${String(o.d).padStart(2, '0')}`, time: o.time || '', how: o.how, total: o.total || '', note: o.note || '' });
+  const saveEdit = () => { const d = new Date(edit.date + 'T12:00'); update(o.id, (x) => ({ item: edit.item, inside: edit.inside, m: d.getMonth() + 1, d: d.getDate(), time: edit.time, how: edit.how, total: Number(edit.total) || 0, note: edit.note, log: [...(x.log || []), ['Order edited', `Dec ${TODAY.d}`]] })); setEdit(null); setToast('Order updated.'); };
   const comp = composeFor && composeFor.id === o.id ? composeFor.k : null;
   const write = (k) => setComposeFor({ id: o.id, k });
   const sched = [
@@ -843,15 +968,30 @@ function Drawer({ o, advance, setOpen, go, mail, auto, composeFor, setComposeFor
         </div>
 
         {o.img && <img src={o.img} alt={o.item} style={{ width: '100%', height: 190, objectFit: 'cover', borderRadius: 14, marginTop: 16 }} />}
-        <div style={{ marginTop: 14 }}>
+        <h3 className="fd-dh" style={{ justifyContent: 'space-between' }}>Order details {!edit && o.status !== 'done' && <button type="button" className="fd-linkbtn" onClick={startEdit}>Edit</button>}</h3>
+        {edit ? (
+          <div className="fd-form2" style={{ marginTop: 0 }}>
+            <label className="span2">Cake<input className="fd-in" value={edit.item} onChange={(e) => setEdit({ ...edit, item: e.target.value })} /></label>
+            <label className="span2">Inside<input className="fd-in" value={edit.inside} onChange={(e) => setEdit({ ...edit, inside: e.target.value })} /></label>
+            <label>Date<input className="fd-in" type="date" value={edit.date} onChange={(e) => setEdit({ ...edit, date: e.target.value })} /></label>
+            <label>Time<input className="fd-in" value={edit.time} placeholder="2pm" onChange={(e) => setEdit({ ...edit, time: e.target.value })} /></label>
+            <label className="span2">Pickup or delivery<input className="fd-in" value={edit.how} onChange={(e) => setEdit({ ...edit, how: e.target.value })} /></label>
+            <label>Price<input className="fd-in" inputMode="numeric" value={edit.total} onChange={(e) => setEdit({ ...edit, total: e.target.value.replace(/\D/g, '') })} /></label>
+            <label className="span2">Notes from the customer<textarea className="fd-in" rows={2} value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
+            <div className="span2" style={{ display: 'flex', gap: 10 }}><button type="button" className="fd-btn primary" onClick={saveEdit}>Save changes</button><button type="button" className="fd-btn" onClick={() => setEdit(null)}>Cancel</button></div>
+          </div>
+        ) : <div>
           <div className="fd-kv"><span>Cake</span><b>{o.item}</b></div>
           <div className="fd-kv"><span>Inside</span><b>{o.inside}</b></div>
           <div className="fd-kv"><span>{o.total ? 'Total' : 'Budget'}</span><b>{o.total ? money(o.total) : o.budget}</b></div>
           {o.total > 0 && ['baking', 'ready'].includes(o.status) && <div className="fd-kv"><span>Deposit paid</span><b>{money(deposit(o))}, {money(o.total - deposit(o))} due at {o.how.startsWith('Delivery') ? 'delivery' : 'pickup'}</b></div>}
           <div className="fd-kv"><span>Phone</span><b><a href={`tel:${o.phone.replace(/[^\d]/g, '')}`}>{o.phone}</a></b></div>
-          <div className="fd-kv"><span>Email</span><b><a href={`mailto:${o.email}`}>{o.email}</a></b></div>
-        </div>
-        {o.note && <p className="fd-quote" style={{ marginTop: 14 }}>"{o.note}"</p>}
+          <div className="fd-kv"><span>Email</span><b>{o.email ? <a href={`mailto:${o.email}`}>{o.email}</a> : 'Not given'}</b></div>
+          <div className="fd-kv"><span>Came in by</span><b>{o.via || 'Site'}</b></div>
+        </div>}
+        {o.note && !edit && <p className="fd-quote" style={{ marginTop: 14 }}>"{o.note}"</p>}
+        <h3 className="fd-dh">Your notes <small style={{ background: 'none', color: '#8A4459', padding: 0 }}>only you see these</small></h3>
+        <textarea className="fd-in" rows={2} value={o.mine || ''} placeholder="Board size, who's picking up, what to remember" onChange={(e) => update(o.id, { mine: e.target.value })} />
 
         <h3 className="fd-dh">Emails with {F} {o.mail?.length > 0 && <small>{o.mail.length}</small>}</h3>
         {o.mail?.length ? (
@@ -880,6 +1020,205 @@ function Drawer({ o, advance, setOpen, go, mail, auto, composeFor, setComposeFor
           </>
         )}
       </aside>
+    </div>
+  );
+}
+
+/* ---------- Holiday menu (Christmas preorders) ---------- */
+const HOLIDAY_START = {
+  open: true, cutoff: 'Fri, Dec 18',
+  items: [
+    { n: 'Christmas Fruit Cake', p: 42, cap: 40, on: true, img: 'christmas-fruit-cake' },
+    { n: 'Sweet Potato Pie', p: 31.5, cap: 30, on: true, img: 'sweet-potato-pie' },
+    { n: 'Peach Pie', p: 31.5, cap: 20, on: true, img: 'peach-pie' },
+    { n: 'Coconut Sweetbread', p: 26.5, cap: 25, on: true, img: 'coconut-sweetbread' },
+    { n: 'Tasting Box', p: 65, cap: 15, on: true, img: 'tasting-box' },
+    { n: 'Rum Cake', p: 38, cap: 20, on: false, img: null }
+  ],
+  days: [['12-22', 'Tue, Dec 22', true], ['12-23', 'Wed, Dec 23', true], ['12-24', 'Thu, Dec 24 (until 2pm)', true]],
+  orders: [
+    { id: 'h1', name: 'Renee Walters', phone: '(718) 555-0155', day: '12-23', items: { 'Christmas Fruit Cake': 2, 'Sweet Potato Pie': 1 }, paid: true, picked: false },
+    { id: 'h2', name: 'Paulette Grant', phone: '(347) 555-0131', day: '12-24', items: { 'Christmas Fruit Cake': 3 }, paid: true, picked: false },
+    { id: 'h3', name: 'Marcus Bell', phone: '(646) 555-0150', day: '12-22', items: { 'Peach Pie': 1, 'Sweet Potato Pie': 1 }, paid: false, picked: false },
+    { id: 'h4', name: 'Grace Adeyemi', phone: '(347) 555-0110', day: '12-23', items: { 'Coconut Sweetbread': 2, 'Christmas Fruit Cake': 1 }, paid: true, picked: false },
+    { id: 'h5', name: 'Desmond Clarke', phone: '(718) 555-0102', day: '12-24', items: { 'Christmas Fruit Cake': 4, 'Coconut Sweetbread': 2 }, paid: false, picked: false },
+    { id: 'h6', name: 'Sumbo Okafor', phone: '(347) 555-0141', day: '12-23', items: { 'Sweet Potato Pie': 2 }, paid: true, picked: false },
+    { id: 'h7', name: 'Hudson & Pine', phone: '(212) 555-0107', day: '12-22', items: { 'Tasting Box': 3 }, paid: true, picked: false },
+    { id: 'h8', name: 'Carol Williams', phone: '(917) 555-0109', day: '12-24', items: { 'Christmas Fruit Cake': 1, 'Peach Pie': 1 }, paid: false, picked: false },
+    { id: 'h9', name: 'Olivia Chen', phone: '(917) 555-0148', day: '12-23', items: { 'Tasting Box': 1 }, paid: true, picked: false },
+    { id: 'h10', name: 'Pastor Edwards', phone: '(718) 555-0166', day: '12-22', items: { 'Christmas Fruit Cake': 6 }, paid: true, picked: false }
+  ]
+};
+const hTotal = (h, o) => Object.entries(o.items).reduce((a, [n, q]) => a + q * ((h.items.find((i) => i.n === n) || { p: 0 }).p), 0);
+const hSold = (h, n) => h.orders.reduce((a, o) => a + (o.items[n] || 0), 0);
+const cents = (n) => '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
+function Holiday({ holiday: h, setHoliday, setToast }) {
+  const [view, setView] = useState('all');
+  const [adding, setAdding] = useState(false);
+  const [nw, setNw] = useState({ name: '', phone: '', day: '12-23', items: {} });
+  const set = (patch) => setHoliday({ ...h, ...patch });
+  const setO = (id, patch) => set({ orders: h.orders.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
+  const revenue = h.orders.reduce((a, o) => a + hTotal(h, o), 0);
+  const unpaid = h.orders.filter((o) => !o.paid);
+  const pieces = h.orders.reduce((a, o) => a + Object.values(o.items).reduce((x, y) => x + y, 0), 0);
+  const rows = h.orders.filter((o) => (view === 'all' ? true : view === 'unpaid' ? !o.paid : o.day === view));
+  const dayName = (k) => (h.days.find((d) => d[0] === k) || [0, k])[1];
+  return (
+    <div className="fd-fade">
+      <div className="fd-head">
+        <div>
+          <h1 className="fd-h1">Holiday menu</h1>
+          <p className="fd-sub">Christmas preorders for fruit cakes, pies and sweetbread. Pickup Dec 22 to 24 at the shop. Orders close {h.cutoff}.</p>
+        </div>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" role="switch" aria-checked={h.open} className="fd-switch" onClick={() => { set({ open: !h.open }); setToast(h.open ? 'Holiday preorders closed on the site.' : 'Holiday preorders open again.'); }}>
+            <span className="track" style={{ background: h.open ? '#2E7D4F' : '#D9B8C3' }}><span className="knob" style={{ left: h.open ? 19 : 3 }} /></span><span>{h.open ? 'Taking preorders' : 'Preorders closed'}</span>
+          </button>
+          <button type="button" className="fd-btn" onClick={() => { navigator.clipboard?.writeText(window.location.origin + '/#holiday'); setToast('Holiday menu link copied.'); }}>Copy menu link</button>
+          <button type="button" className="fd-btn primary" onClick={() => setAdding(!adding)}>Add preorder</button>
+        </div>
+      </div>
+
+      <div className="fd-tiles">
+        {[['#B32359', 'Preorders', h.orders.length, `${pieces} pieces`], ['#2E7D4F', 'Sales', cents(revenue), 'Counted in Financials'], ['#B7791F', 'Unpaid', unpaid.length, cents(unpaid.reduce((a, o) => a + hTotal(h, o), 0)) + ' to collect'], ['#1D6E7A', 'Picked up', h.orders.filter((o) => o.picked).length, `of ${h.orders.length}`]].map(([c, a, b, sm]) => (
+          <div className="fd-tile" key={a}><span className="fd-dot" style={{ color: '#4A1F2E' }}><i style={{ background: c }} />{a}</span><span className="fd-serif" style={{ fontSize: 32, lineHeight: 1.2 }}>{b}</span><small>{sm}</small></div>
+        ))}
+      </div>
+
+      {adding && (
+        <section className="fd-box" style={{ marginTop: 16 }}>
+          <h2 className="fd-serif fd-h2">New preorder <small>Phone, text or walk-in</small></h2>
+          <div className="fd-form2">
+            <label>Name<input className="fd-in" value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} /></label>
+            <label>Phone<input className="fd-in" value={nw.phone} onChange={(e) => setNw({ ...nw, phone: e.target.value })} /></label>
+            <label>Pickup day<select className="fd-in" value={nw.day} onChange={(e) => setNw({ ...nw, day: e.target.value })}>{h.days.filter((d) => d[2]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          </div>
+          <div className="fd-qty">
+            {h.items.filter((i) => i.on).map((i) => (
+              <div key={i.n}><span>{i.n} <small>{cents(i.p)}</small></span>
+                <span className="fd-pm"><button type="button" aria-label={`Less ${i.n}`} onClick={() => setNw({ ...nw, items: { ...nw.items, [i.n]: Math.max(0, (nw.items[i.n] || 0) - 1) } })}>−</button><b style={{ minWidth: 26, textAlign: 'center', fontSize: 14, alignSelf: 'center' }}>{nw.items[i.n] || 0}</b><button type="button" aria-label={`More ${i.n}`} onClick={() => setNw({ ...nw, items: { ...nw.items, [i.n]: (nw.items[i.n] || 0) + 1 } })}>+</button></span>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button type="button" className="fd-btn primary" onClick={() => {
+              const items = Object.fromEntries(Object.entries(nw.items).filter(([, q]) => q > 0));
+              if (!nw.name.trim() || !Object.keys(items).length) { setToast('Add a name and at least one item.'); return; }
+              set({ orders: [{ id: 'h' + Date.now(), name: nw.name.trim(), phone: nw.phone, day: nw.day, items, paid: false, picked: false }, ...h.orders] });
+              setNw({ name: '', phone: '', day: nw.day, items: {} }); setAdding(false); setToast('Preorder added. Payment link texted.');
+            }}>Add, {cents(hTotal(h, { items: nw.items }))}</button>
+            <button type="button" className="fd-btn" onClick={() => setAdding(false)}>Cancel</button>
+          </div>
+        </section>
+      )}
+
+      <div className="fd-split" style={{ marginTop: 16, alignItems: 'start' }}>
+        <section className="fd-box">
+          <h2 className="fd-serif fd-h2">On the menu <small>Price and how many you'll make</small></h2>
+          {h.items.map((i, k) => {
+            const sold = hSold(h, i.n);
+            return (
+              <div className="fd-row" key={i.n} style={{ opacity: i.on ? 1 : 0.5 }}>
+                <span style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0, flex: 1 }}>
+                  {i.img ? <img src={`/images/${i.img}.jpg`} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', flex: 'none' }} /> : <span className="fd-av" style={{ width: 44, height: 44, borderRadius: 10 }}>{initials(i.n)}</span>}
+                  <span style={{ flex: 1, minWidth: 0 }}><b>{i.n}</b>
+                    <span className="fd-meter" style={{ marginTop: 6 }}><i style={{ width: `${Math.min(100, (sold / i.cap) * 100)}%`, background: sold >= i.cap ? '#B32359' : '#2E7D4F' }} /></span>
+                    <small>{sold} of {i.cap} sold{sold >= i.cap ? ', sold out' : ''}</small></span>
+                </span>
+                <span style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 'none' }}>
+                  <label className="fd-mini">$<input value={i.p} aria-label={`Price for ${i.n}`} onChange={(e) => set({ items: h.items.map((x, j) => (j === k ? { ...x, p: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 } : x)) })} /></label>
+                  <label className="fd-mini">make<input value={i.cap} style={{ width: 30 }} aria-label={`How many ${i.n}`} onChange={(e) => set({ items: h.items.map((x, j) => (j === k ? { ...x, cap: Number(e.target.value.replace(/\D/g, '')) || 0 } : x)) })} /></label>
+                  <button type="button" role="switch" aria-checked={i.on} aria-label={`Sell ${i.n}`} className="fd-switch" onClick={() => set({ items: h.items.map((x, j) => (j === k ? { ...x, on: !x.on } : x)) })}><span className="track" style={{ background: i.on ? '#2E7D4F' : '#D9B8C3' }}><span className="knob" style={{ left: i.on ? 19 : 3 }} /></span></button>
+                </span>
+              </div>
+            );
+          })}
+        </section>
+        <section className="fd-box">
+          <h2 className="fd-serif fd-h2">Pickup days</h2>
+          {h.days.map(([k, l, on], j) => {
+            const list = h.orders.filter((o) => o.day === k);
+            return (
+              <div className="fd-row" key={k}>
+                <span><b>{l}</b><small>{list.length} orders, {list.reduce((a, o) => a + Object.values(o.items).reduce((x, y) => x + y, 0), 0)} pieces</small></span>
+                <button type="button" role="switch" aria-checked={on} aria-label={`Offer ${l}`} className="fd-switch" onClick={() => set({ days: h.days.map((d, i) => (i === j ? [d[0], d[1], !d[2]] : d)) })}><span className="track" style={{ background: on ? '#2E7D4F' : '#D9B8C3' }}><span className="knob" style={{ left: on ? 19 : 3 }} /></span></button>
+              </div>
+            );
+          })}
+          <h3 className="fd-ed-h">Orders close</h3>
+          <div className="fd-seg">{['Wed, Dec 16', 'Fri, Dec 18', 'Sat, Dec 19'].map((d) => <button key={d} type="button" aria-pressed={h.cutoff === d} onClick={() => set({ cutoff: d })}>{d.split(', ')[1]}</button>)}</div>
+          <button type="button" className="fd-btn" style={{ marginTop: 16, width: '100%' }} onClick={() => setToast(`Bake list for ${h.days.map((d) => d[1].split(' (')[0]).join(', ')} sent to your email.`)}>Email me the bake list</button>
+        </section>
+      </div>
+
+      <div className="fd-head" style={{ marginTop: 32 }}>
+        <h2 className="fd-serif" style={{ margin: 0, fontSize: 28 }}>Preorders</h2>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          {unpaid.length > 0 && <button type="button" className="fd-btn gold" onClick={() => setToast(`Payment reminder texted to ${unpaid.length} people.`)}>Remind {unpaid.length} unpaid</button>}
+        </div>
+      </div>
+      <div className="fd-subtabs">
+        {[['all', 'All'], ['unpaid', 'Unpaid'], ...h.days.map((d) => [d[0], d[1].split(' (')[0]])].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>{l} <span>{k === 'all' ? h.orders.length : k === 'unpaid' ? unpaid.length : h.orders.filter((o) => o.day === k).length}</span></button>)}
+      </div>
+      <div className="fd-tablewrap">
+        <table className="fd-table">
+          <thead><tr><th>Customer</th><th>Pickup</th><th>Items</th><th className="r">Total</th><th>Paid</th><th>Picked up</th></tr></thead>
+          <tbody>
+            {rows.map((o) => (
+              <tr key={o.id} style={{ cursor: 'default', opacity: o.picked ? 0.55 : 1 }}>
+                <td><b>{o.name}</b><br /><span className="muted">{o.phone}</span></td>
+                <td>{dayName(o.day).split(' (')[0]}</td>
+                <td style={{ whiteSpace: 'normal', minWidth: 220 }}>{Object.entries(o.items).map(([n, q]) => `${q} ${n}`).join(', ')}</td>
+                <td className="r">{cents(hTotal(h, o))}</td>
+                <td>{o.paid ? <span className="fd-dot" style={{ color: '#2E7D4F' }}><i style={{ background: '#2E7D4F' }} />Paid</span> : <button type="button" className="fd-btn sm gold" onClick={() => { setO(o.id, { paid: true }); setToast(`${first(o.name)} marked paid.`); }}>Mark paid</button>}</td>
+                <td><button type="button" role="switch" aria-checked={o.picked} aria-label={`${o.name} picked up`} className="fd-switch" onClick={() => setO(o.id, { picked: !o.picked })}><span className="track" style={{ background: o.picked ? '#2E7D4F' : '#D9B8C3' }}><span className="knob" style={{ left: o.picked ? 19 : 3 }} /></span></button></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td colSpan={6}><b>{rows.length} preorders, {cents(rows.reduce((a, o) => a + hTotal(h, o), 0))}</b> <span className="muted">{rows.filter((o) => !o.paid).length} unpaid</span></td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- New order (came in by text, DM, call or walk-in) ---------- */
+function NewOrder({ close, add }) {
+  const [f, setF] = useState({ name: '', phone: '', email: '', via: 'Text', item: '', inside: '', date: '2026-12-19', time: '', how: 'Pickup', area: '', total: '', status: 'quoted', note: '' });
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const save = () => {
+    if (!f.name.trim() || !f.item.trim() || !f.date) return;
+    const d = new Date(f.date + 'T12:00');
+    add({ name: f.name.trim(), phone: f.phone || 'No phone yet', email: f.email || '', via: f.via, item: f.item.trim(), inside: f.inside || 'Not picked yet', m: d.getMonth() + 1, d: d.getDate(), time: f.time, how: f.how === 'Pickup' ? 'Pickup' : `Delivery, ${f.area || 'address to confirm'}`, total: Number(f.total) || 0, suggest: 200, budget: 'Not given', status: Number(f.total) ? f.status : 'request', occasion: '', received: 'Just now', note: f.note, rv: 'ok' });
+  };
+  const ok = f.name.trim() && f.item.trim() && f.date;
+  return (
+    <div className="fd-overlay center" onClick={close}>
+      <div className="fd-modal wide" role="dialog" aria-modal="true" aria-label="New order" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="fd-round sm" aria-label="Close" style={{ float: 'right' }} onClick={close}>×</button>
+        <h2 className="fd-serif" style={{ margin: 0, fontSize: 32 }}>New order</h2>
+        <p className="fd-note" style={{ marginTop: 4 }}>For orders that came in by text, Instagram, a call or at the shop. Leave the price blank to quote it later.</p>
+        <div className="fd-form2">
+          <label>Name *<input className="fd-in" value={f.name} onChange={set('name')} autoFocus /></label>
+          <label>Phone<input className="fd-in" value={f.phone} onChange={set('phone')} inputMode="tel" /></label>
+          <label>Email<input className="fd-in" value={f.email} onChange={set('email')} type="email" /></label>
+          <label>Came in by<select className="fd-in" value={f.via} onChange={set('via')}>{VIA.filter((v) => v !== 'Site').map((v) => <option key={v}>{v}</option>)}</select></label>
+          <label className="span2">Cake *<input className="fd-in" value={f.item} onChange={set('item')} placeholder="Two tier birthday, 40 servings" /></label>
+          <label>Cake and filling<input className="fd-in" value={f.inside} onChange={set('inside')} placeholder="Red velvet, cream cheese" /></label>
+          <label>Date *<input className="fd-in" type="date" value={f.date} onChange={set('date')} /></label>
+          <label>Time<input className="fd-in" value={f.time} onChange={set('time')} placeholder="2pm" /></label>
+          <label>Pickup or delivery<select className="fd-in" value={f.how} onChange={set('how')}><option>Pickup</option><option>Delivery</option></select></label>
+          {f.how === 'Delivery' && <label>Neighborhood and ZIP<input className="fd-in" value={f.area} onChange={set('area')} placeholder="Canarsie 11236" /></label>}
+          <label>Price<input className="fd-in" value={f.total} onChange={(e) => setF({ ...f, total: e.target.value.replace(/\D/g, '') })} inputMode="numeric" placeholder="$" /></label>
+          {Number(f.total) > 0 && <label>Deposit<select className="fd-in" value={f.status} onChange={set('status')}><option value="quoted">Not paid yet</option><option value="baking">Deposit paid</option></select></label>}
+          <label className="span2">Notes<textarea className="fd-in" rows={2} value={f.note} onChange={set('note')} placeholder="Colors, theme, photo they sent" /></label>
+        </div>
+        <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+          <button type="button" className="fd-btn primary" disabled={!ok} style={{ opacity: ok ? 1 : 0.5 }} onClick={save}>Add order</button>
+          <button type="button" className="fd-btn" onClick={close}>Cancel</button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -100,6 +100,8 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
   const [thanks, setThanks] = useState("Got it! Frenchy will text you a quote within a few hours. Nothing is charged until you say yes.");
   const [step, setStep] = useState('design');
   const [pick, setPick] = useState({});
+  const [changes, setChanges] = useState(0);
+  const bump = (e) => { if (e.type === 'change' || e.target.closest('[role=switch], .fd-tag, .fd-opt button, .fd-pm button, .fd-round, .fd-btn.sm')) setChanges((c) => c + 1); };
 
   const steps = form === 'design' ? STEPS : SCRATCH_STEPS;
   const shared = qs.filter((q) => q.step === 'event' || q.step === 'contact');
@@ -216,13 +218,15 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="fd-seg" style={{ flex: 'none' }}>{[['edit', 'Edit form'], ['view', 'Customer view']].map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}</div>
           <button type="button" className="fd-btn" onClick={() => { navigator.clipboard?.writeText(window.location.origin + (form === 'design' ? '/#build' : '/#scratch')); setToast('Form link copied. Paste it in your Instagram bio.'); }}>Copy form link</button>
+          <button type="button" className={'fd-btn ' + (changes ? 'primary' : '')} disabled={!changes} style={{ opacity: changes ? 1 : 0.6 }} onClick={() => { setChanges(0); setToast('Published. Customers see the new form now.'); }}>{changes ? `Publish ${changes} change${changes > 1 ? 's' : ''}` : 'All changes live'}</button>
         </div>
       </div>
       {formSwitch}
 
       {mode === 'view' ? <div style={{ maxWidth: 620, margin: '20px auto 0' }}>{preview}</div> : (
         <div className="fd-split" style={{ marginTop: 16, alignItems: 'start' }}>
-          <section className="fd-box" style={{ padding: 0, overflow: 'hidden' }}>
+          <section className="fd-box" style={{ padding: 0, overflow: 'hidden' }} onChangeCapture={bump} onClickCapture={bump}>
+            {changes > 0 && <div className="fd-draft">Draft. {changes} change{changes > 1 ? 's' : ''} not live yet. <button type="button" className="fd-linkbtn" onClick={() => { setChanges(0); setQs(START_Q); setSqs(START_SQ); setSizes(START_SIZES); setOpts(START_OPTS); setDesignOn({}); setZones(ZONES.map((z) => [...z, true])); setToast('Changes thrown away.'); }}>Throw away</button></div>}
             <div className="fd-stats">
               <div><b className="fd-serif">{shown.length}</b><small>questions</small></div>
               <div><b className="fd-serif">{shown.filter((q) => q.req).length}</b><small>required</small></div>
