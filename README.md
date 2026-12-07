@@ -5,7 +5,13 @@ A redesign concept for [Frenchy's Cake Designs](https://www.frenchycakes.com), a
 - **`/`** — homepage with the four-step quote builder (design → customize → event → contact), Google reviews, and shop info.
 - **`/studio`** — owner dashboard concept: incoming quote requests, this week's cakes, order status, menu and hours.
 
-This is a front-end prototype. The quote form and dashboard run on sample data and don't send anything yet; the next step is wiring requests into BakeStreet (Frenchy's current ordering system).
+This is a front-end prototype. The site and the dashboard talk to each other in the same browser (see `src/store.js`): a cake request, shop order or Christmas preorder placed on the site shows up in the dashboard right away, and changes published from the dashboard (homepage text, prices, paused flavors, taking orders) show on the site. Swapping `store.js` for a real backend is the next step.
+
+### Dashboard areas
+
+This week, Inbox (email, text, Instagram), Orders (quote requests, all orders, calendar), Kitchen (kitchen board, bake plan), Counter (register, pickups, catalog), Payments (balances, payment links, refunds, payouts), Customers, Marketing (reviews, campaigns, Google), Financials, Holiday menu, Website (homepage, order form, menu and hours, cake photos) and Settings (connected apps, team, notifications). Press Command K to search, N for a new order.
+
+Parts that need an outside account (Stripe, Instagram, Uber Direct, QuickBooks, Google Business, sending email) are shown working with demo data and marked as set up during onboarding.
 
 ## Run it
 

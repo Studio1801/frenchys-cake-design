@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { KEYS, read, write, SITE_DEFAULT } from '../store.js';
+import { BusyButton } from './Dashboard.jsx';
 
 /* Order form editor and website editor for the owner dashboard.
    Demo only: changes live in this page. */
@@ -218,7 +220,7 @@ export function OrderForm({ cakes, fills, paused, setToast }) {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <div className="fd-seg" style={{ flex: 'none' }}>{[['edit', 'Edit form'], ['view', 'Customer view']].map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}</div>
           <button type="button" className="fd-btn" onClick={() => { navigator.clipboard?.writeText(window.location.origin + (form === 'design' ? '/#build' : '/#scratch')); setToast('Form link copied. Paste it in your Instagram bio.'); }}>Copy form link</button>
-          <button type="button" className={'fd-btn ' + (changes ? 'primary' : '')} disabled={!changes} style={{ opacity: changes ? 1 : 0.6 }} onClick={() => { setChanges(0); setToast('Published. Customers see the new form now.'); }}>{changes ? `Publish ${changes} change${changes > 1 ? 's' : ''}` : 'All changes live'}</button>
+          {changes ? <BusyButton className="fd-btn primary" busyText="Publishing" onClick={() => { setChanges(0); setToast('Published. Customers see the new form now.'); }}>{`Publish ${changes} change${changes > 1 ? 's' : ''}`}</BusyButton> : <button type="button" className="fd-btn" disabled style={{ opacity: 0.6 }}>All changes live</button>}
         </div>
       </div>
       {formSwitch}
@@ -377,13 +379,16 @@ const START_SITE = {
 const SECTION_NAMES = { scratch: 'Build from scratch', occasions: 'Cakes for every occasion', reviews: 'Google reviews', tastings: 'Tastings', faq: 'Good to know (FAQ)', marquee: 'Scrolling banner' };
 const HEROES = ['hero-peonies', 'sugar-flower-garden', 'red-rose-cascade', 'emerald-gold'];
 
-export function Website({ setToast }) {
-  const [s, setS] = useState(START_SITE);
+export function Website({ setToast, catalog, setCatalog }) {
+  const [s, setS] = useState(() => ({ ...START_SITE, ...SITE_DEFAULT, ...(read(KEYS.site) || {}) }));
   const [sub, setSub] = useState('top');
   const [changes, setChanges] = useState(0);
   const [device, setDevice] = useState('desktop');
   const set = (patch) => { setS({ ...s, ...patch }); setChanges((c) => c + 1); };
-  const best = s.best.filter((b) => b[3]).slice(0, 4);
+  const shopItems = (catalog || []).filter((c) => c.online);
+  const best = shopItems.filter((c) => c.home).slice(0, 4).map((c) => [c.img || 'tasting-box', c.n, Number.isInteger(c.p) ? String(c.p) : c.p.toFixed(2)]);
+  const setItem = (id, patch) => setCatalog(catalog.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  const publish = () => { const { best: _b, ...rest } = s; write(KEYS.site, rest); setChanges(0); setToast({ msg: 'Published. Your homepage is updated.', act: ['View site', () => window.open('/', '_blank')] }); };
 
   return (
     <div className="fd-fade">
@@ -394,7 +399,7 @@ export function Website({ setToast }) {
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <a className="fd-btn" href="/" target="_blank" rel="noreferrer">Open site ↗</a>
-          <button type="button" className={'fd-btn ' + (changes ? 'primary' : '')} disabled={!changes} style={{ opacity: changes ? 1 : 0.6 }} onClick={() => { setChanges(0); setToast('Published. Your site is updated.'); }}>{changes ? `Publish ${changes} change${changes > 1 ? 's' : ''}` : 'All changes live'}</button>
+          {changes ? <BusyButton className="fd-btn primary" busyText="Publishing" onClick={publish}>{`Publish ${changes} change${changes > 1 ? 's' : ''}`}</BusyButton> : <button type="button" className="fd-btn" disabled style={{ opacity: 0.6 }}>All changes live</button>}
         </div>
       </div>
 
@@ -422,16 +427,16 @@ export function Website({ setToast }) {
             )}
             {sub === 'best' && (
               <>
-                <p className="fd-note">The first 4 that are on show up on the homepage. Prices update everywhere.</p>
-                {s.best.map(([img, n, p, on], i) => (
-                  <div className="fd-row" key={img} style={{ opacity: on ? 1 : 0.5 }}>
+                <p className="fd-note">Straight from your catalog. The first 4 switched on show on the homepage, and customers can add them to their order. Price changes go live right away.</p>
+                {shopItems.map((c) => (
+                  <div className="fd-row" key={c.id} style={{ opacity: c.home ? 1 : 0.5 }}>
                     <span style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
-                      <img src={`/images/${img}.jpg`} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', flex: 'none' }} />
-                      <input className="fd-qlabel" value={n} aria-label="Name" onChange={(e) => set({ best: s.best.map((b, j) => (j === i ? [b[0], e.target.value, b[2], b[3]] : b)) })} />
+                      {c.img ? <img src={`/images/${c.img}.jpg`} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', flex: 'none' }} /> : <span className="fd-av" style={{ width: 44, height: 44, borderRadius: 10 }}>{c.n[0]}</span>}
+                      <input className="fd-qlabel" value={c.n} aria-label="Name" onChange={(e) => setItem(c.id, { n: e.target.value })} />
                     </span>
                     <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <label className="fd-mini">$<input value={p} aria-label={`Price for ${n}`} onChange={(e) => set({ best: s.best.map((b, j) => (j === i ? [b[0], b[1], e.target.value.replace(/[^\d.]/g, ''), b[3]] : b)) })} /></label>
-                      <Switch on={on} label={`Show ${n}`} onClick={() => set({ best: s.best.map((b, j) => (j === i ? [b[0], b[1], b[2], !b[3]] : b)) })} />
+                      <label className="fd-mini">$<input value={c.p} aria-label={`Price for ${c.n}`} onChange={(e) => setItem(c.id, { p: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} /></label>
+                      <Switch on={!!c.home} label={`Show ${c.n} on the homepage`} onClick={() => setItem(c.id, { home: !c.home })} />
                     </span>
                   </div>
                 ))}

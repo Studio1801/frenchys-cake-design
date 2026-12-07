@@ -1,0 +1,850 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { money, cents, first, initials, ST, Dot, Ring, Num, BusyButton, shortDate, MONTHS, DOW, TODAY, isPast, sortKey, deposit, mdLabel, addDays, sameDay, Switch, useExit } from './Dashboard.jsx';
+
+/* ======================================================================
+   INBOX: email, texts and Instagram in one place, per order
+   ====================================================================== */
+const CH = { email: ['Email', '#9E1F4E'], text: ['Text', '#2E7D4F'], ig: ['Instagram', '#B7791F'] };
+const QUICK = ['Yes, I can do that!', 'Sending your quote now.', 'Can you send a photo of what you have in mind?', 'Your cake is ready for pickup.', 'Thank you so much!'];
+
+export function Inbox({ orders, update, setOpen, setComposeFor, setToast }) {
+  const threads = orders.filter((o) => (o.mail || []).length).map((o) => {
+    const last = o.mail[o.mail.length - 1];
+    return { o, last, ts: Math.max(...o.mail.map((m) => m.ts || 0)), unread: o.mail.filter((m) => m.dir === 'in' && m.unread).length };
+  }).sort((a, b) => b.ts - a.ts);
+  const [ch, setCh] = useState('all');
+  const [q, setQ] = useState('');
+  const list = threads.filter((t) => (ch === 'all' || (ch === 'unread' ? t.unread : t.o.mail.some((m) => (m.ch || 'email') === ch))) && (t.o.name + t.o.item).toLowerCase().includes(q.toLowerCase()));
+  const [sel, setSel] = useState(() => (threads[0] ? threads[0].o.id : null));
+  const cur = orders.find((o) => o.id === sel);
+  const lastIn = cur ? [...cur.mail].reverse().find((m) => m.dir === 'in') : null;
+  const [rch, setRch] = useState('text');
+  const [body, setBody] = useState('');
+  const endRef = useRef(null);
+  useEffect(() => { if (cur && cur.mail.some((m) => m.unread)) update(cur.id, (x) => ({ mail: x.mail.map((m) => ({ ...m, unread: false })) })); if (lastIn) setRch(lastIn.ch || 'email'); }, [sel]);
+  useEffect(() => { endRef.current && endRef.current.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [sel, cur && cur.mail.length]);
+  const send = () => {
+    if (!body.trim() || !cur) return;
+    const ts = Date.now();
+    update(cur.id, (x) => ({ mail: [...x.mail, { id: 'i' + ts, ts, ch: rch, dir: 'out', at: 'Just now', st: 'Delivered', subj: rch === 'email' ? `Re: your cake for ${shortDate(x)}` : '', body: body.trim() }] }));
+    setBody('');
+    if (rch !== 'email') setTimeout(() => update(cur.id, (x) => ({ mail: [...x.mail, { id: 'r' + Date.now(), ts: Date.now(), ch: rch, dir: 'in', at: 'Just now', st: 'New', unread: sel !== cur.id, body: rch === 'ig' ? 'Amazing, thank you!! 🎂' : 'Perfect, thank you Frenchy!' }] })), 4200);
+  };
+  return (
+    <div className="fd-fade">
+      <div className="fd-head">
+        <div><h1 className="fd-h1">Inbox</h1><p className="fd-sub">Every email, text and Instagram message, filed under the order it belongs to.</p></div>
+        <input className="fd-search" placeholder="Search messages" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search messages" />
+      </div>
+      <div className="fd-inbox">
+        <aside className="fd-ilist">
+          <div className="fd-seg" style={{ margin: '0 0 10px' }}>{[['all', 'All'], ['unread', 'Unread'], ['text', 'Text'], ['ig', 'Instagram'], ['email', 'Email']].map(([k, l]) => <button key={k} type="button" aria-pressed={ch === k} onClick={() => setCh(k)}>{l}</button>)}</div>
+          {list.length === 0 && <p className="fd-note">Nothing here.</p>}
+          {list.map(({ o, last, unread }) => (
+            <button key={o.id} type="button" className={'fd-ithread' + (sel === o.id ? ' on' : '')} onClick={() => setSel(o.id)}>
+              <span className="fd-av">{initials(o.name)}</span>
+              <span className="tx"><b>{o.name}{unread > 0 && <i className="fd-unread">{unread}</i>}</b><small>{(last.dir === 'out' ? 'You: ' : '') + last.body.replace(/\n+/g, ' ').slice(0, 64)}</small></span>
+              <span className="meta"><em>{last.at.replace(/^Dec \d+, /, '')}</em><span className="fd-chdot" style={{ background: CH[last.ch || 'email'][1] }} title={CH[last.ch || 'email'][0]} /></span>
+            </button>
+          ))}
+        </aside>
+        <section className="fd-ichat">
+          {cur ? (
+            <>
+              <header className="fd-ihead">
+                <span style={{ minWidth: 0 }}><b>{cur.name}</b><small>{cur.item.split(',')[0]} · {shortDate(cur)} · <Dot status={cur.status} /></small></span>
+                <span style={{ display: 'flex', gap: 8 }}><button type="button" className="fd-btn sm" onClick={() => setOpen(cur.id)}>Open order</button><a className="fd-btn sm" href={`tel:${cur.phone.replace(/[^\d]/g, '')}`}>Call</a></span>
+              </header>
+              <div className="fd-ibody">
+                {cur.mail.map((m) => (
+                  <div key={m.id} className={'fd-bub ' + m.dir}>
+                    <span className="fd-bch" style={{ color: CH[m.ch || 'email'][1] }}>{CH[m.ch || 'email'][0]}{m.auto ? ', sent for you' : ''} · {m.at}</span>
+                    {m.subj && (m.ch || 'email') === 'email' && <b className="subj">{m.subj}</b>}
+                    <p>{m.body}</p>
+                    {m.dir === 'out' && <span className="fd-bst">{m.st}</span>}
+                  </div>
+                ))}
+                <div ref={endRef} />
+              </div>
+              <div className="fd-ireply">
+                <div className="fd-pchips" style={{ marginBottom: 8 }}>{QUICK.map((t) => <button key={t} type="button" onClick={() => setBody(t)}>{t}</button>)}</div>
+                <div className="fd-icompose">
+                  <select className="fd-chsel" value={rch} onChange={(e) => setRch(e.target.value)} aria-label="Send as">{Object.entries(CH).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
+                  <textarea rows={2} value={body} placeholder={`Reply to ${first(cur.name)} by ${CH[rch][0].toLowerCase()}`} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
+                  <button type="button" className="fd-btn primary" onClick={send} disabled={!body.trim()} style={{ opacity: body.trim() ? 1 : 0.5 }}>Send</button>
+                </div>
+                <p className="fd-note" style={{ margin: '6px 0 0' }}>⌘ Enter to send. <button type="button" className="fd-linkbtn" style={{ fontSize: 13 }} onClick={() => { setOpen(cur.id); setComposeFor({ id: cur.id, k: 'ask' }); }}>Use an email template</button>. Texts go out from the shop number. Instagram replies sync once your account is connected in Settings.</p>
+              </div>
+            </>
+          ) : <div className="fd-empty" style={{ margin: 20 }}><p className="fd-serif" style={{ fontSize: 24, margin: 0 }}>Pick a conversation</p></div>}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/* ======================================================================
+   KITCHEN: bake plan and kitchen board
+   ====================================================================== */
+const tiersOf = (o) => {
+  const t = /(\w+) tiers?/i.exec(o.item); const map = { two: 2, three: 3, four: 4, '2': 2, '3': 3, '4': 4 };
+  const n = Number((/(\d+) servings/.exec(o.item) || [])[1] || 0);
+  if (t && map[t[1].toLowerCase()]) return [6, 8, 10, 12].slice(0, map[t[1].toLowerCase()]);
+  if (/x\d|slice|pie|sweetbread|fruit cake|yule|box/i.test(o.item) || o.shop) return [];
+  if (!n) return [8];
+  return n <= 14 ? [6] : n <= 24 ? [8] : n <= 38 ? [6, 8] : n <= 75 ? [6, 8, 10] : [6, 8, 10, 12];
+};
+const FLAGS = [[/flower|peon|rose|hibiscus|orchid/i, 'Sugar flowers', 3], [/gold/i, 'Gold leaf', 1], [/crown|shark|sculpt|sneaker/i, 'Sculpted piece', 3], [/photo/i, 'Photo match', 2], [/fondant|quilted|lace/i, 'Fondant work', 2], [/topper|number|"/i, 'Topper or number', 1]];
+const flagsOf = (o) => FLAGS.filter(([re]) => re.test(o.item + ' ' + (o.note || ''))).map(([, l, d]) => [l, d]);
+const QT = { 6: 0.5, 8: 0.75, 10: 1, 12: 1.5 };
+const RANGES = [['today', 'Today', 0, 0], ['tomorrow', 'Tomorrow', 1, 1], ['three', 'Next 3 days', 0, 2], ['week', 'Next 7 days', 0, 6]];
+
+export function BakePlan({ orders, setOpen }) {
+  const [r, setR] = useState('week');
+  const [, , a, b] = RANGES.find((x) => x[0] === r);
+  const today = new Date(2026, 11, TODAY.d);
+  const dates = Array.from({ length: b - a + 1 }, (_, i) => addDays(today, a + i));
+  const list = orders.filter((o) => ['baking', 'quoted', 'ready'].includes(o.status) && !o.declined && dates.some((d) => sameDay(o, d))).sort((x, y) => sortKey(x) - sortKey(y));
+  const layers = {}, fills = {};
+  list.forEach((o) => tiersOf(o).forEach((sz) => {
+    const [fl, fi] = (o.inside || '').split(',').map((x) => (x || '').trim());
+    const k = `${sz} inch ${fl || 'Flavor to pick'}`; layers[k] = (layers[k] || 0) + 1;
+    if (fi) fills[fi] = (fills[fi] || 0) + QT[sz];
+  }));
+  const tierCount = Object.values(layers).reduce((x, y) => x + y, 0);
+  const complex = list.map((o) => [o, flagsOf(o)]).filter(([, f]) => f.length);
+  const prep = [];
+  list.forEach((o) => {
+    const due = new Date(o.m <= 6 ? 2027 : 2026, o.m - 1, o.d);
+    const lead = Math.max(0, ...flagsOf(o).map((f) => f[1]));
+    if (lead) prep.push([addDays(due, -lead), `Start ${flagsOf(o).map((f) => f[0].toLowerCase()).join(' and ')}`, o]);
+    if (tiersOf(o).length) { prep.push([addDays(due, -2), `Bake ${tiersOf(o).map((s) => s + '"').join(' + ')} ${(o.inside || '').split(',')[0].toLowerCase()}`, o]); prep.push([addDays(due, -1), 'Fill, crumb coat and chill', o]); }
+    prep.push([due, o.how.startsWith('Delivery') ? `Decorate and deliver${o.time ? ' by ' + o.time : ''}` : `Finish and box${o.time ? ' for ' + o.time : ''}`, o]);
+  });
+  prep.sort((x, y) => x[0] - y[0]);
+  for (let i = prep.length - 1; i >= 0; i--) if (prep[i][0] < today) prep.splice(i, 1);
+  const byDay = prep.reduce((acc, p) => { const k = mdLabel(p[0]); (acc[k] = acc[k] || []).push(p); return acc; }, {});
+  return (
+    <div className="fd-fade">
+      <div className="fd-head">
+        <div><h1 className="fd-h1">Bake plan</h1><p className="fd-sub">How many layers, how much filling, and what to start early. Built from your orders by itself.</p></div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div className="fd-seg" style={{ flex: 'none' }}>{RANGES.map(([k, l]) => <button key={k} type="button" aria-pressed={r === k} onClick={() => setR(k)}>{l}</button>)}</div>
+          <button type="button" className="fd-btn primary" onClick={() => window.print()}>Print bake sheet</button>
+        </div>
+      </div>
+      <div className="fd-tiles">
+        {[['#B32359', 'Cakes', list.length, `${list.filter((o) => o.status === 'quoted').length} still waiting on a deposit`], ['#4F1427', 'Tiers', tierCount, `${tierCount * 3} layers to bake`], ['#B7791F', 'Special work', complex.length, 'Flowers, sculpting, toppers'], ['#2E7D4F', 'Buttercream', `${Math.round(tierCount * 1.6)} lb`, 'Rough guide for icing']].map(([c, t, v, s]) => (
+          <div className="fd-tile" key={t}><span className="fd-dot" style={{ color: '#4A1F2E' }}><i style={{ background: c }} />{t}</span><span className="fd-serif" style={{ fontSize: 32, lineHeight: 1.2 }}>{typeof v === 'number' ? <Num v={v} /> : v}</span><small>{s}</small></div>
+        ))}
+      </div>
+      <div className="fd-split" style={{ marginTop: 16, alignItems: 'start' }}>
+        <section className="fd-box">
+          <h2 className="fd-serif fd-h2">Prep schedule <small>Day by day</small></h2>
+          {Object.keys(byDay).length === 0 && <p className="fd-note">Nothing to bake in this window.</p>}
+          {Object.entries(byDay).map(([d, ps]) => (
+            <div key={d} className="fd-pday">
+              <h3>{d === mdLabel(new Date(2026, 11, TODAY.d)) ? 'Today' : d}</h3>
+              {ps.map(([, t, o], i) => (
+                <button type="button" key={i} className="fd-ptask" onClick={() => setOpen(o.id)}>
+                  <span className="fd-chk" aria-hidden="true" /><span><b>{t}</b><small>{o.name}, {o.item.split(',')[0]} · due {shortDate(o)}</small></span><Dot status={o.status} />
+                </button>
+              ))}
+            </div>
+          ))}
+        </section>
+        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Layers to bake</h2>
+            {Object.keys(layers).length === 0 && <p className="fd-note">No layer cakes in this window.</p>}
+            {Object.entries(layers).sort((x, y) => y[1] - x[1]).map(([k, n]) => (
+              <div className="fd-row" key={k}><span><b>{k}</b><small>{n * 3} layers</small></span><span className="fd-count">{n}×</span></div>
+            ))}
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Fillings</h2>
+            {Object.entries(fills).map(([k, n]) => <div className="fd-row" key={k}><span><b>{k}</b></span><span style={{ fontWeight: 600 }}>{n} qt</span></div>)}
+            {Object.keys(fills).length === 0 && <p className="fd-note">None needed.</p>}
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Start early</h2>
+            {complex.map(([o, f]) => (
+              <button key={o.id} type="button" className="fd-row fd-rowbtn" onClick={() => setOpen(o.id)}>
+                <span><b>{o.name}</b><small>{f.map((x) => x[0]).join(', ')}</small></span><span style={{ fontSize: 13, color: '#B7791F', fontWeight: 700 }}>{Math.max(...f.map((x) => x[1]))} days ahead</span>
+              </button>
+            ))}
+            {complex.length === 0 && <p className="fd-note">Nothing special this time.</p>}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const STAGES = [['bake', 'To bake'], ['baked', 'Baked, cooling'], ['filled', 'Filled and iced'], ['decor', 'Decorating'], ['boxed', 'Boxed']];
+const TEAM = [['F', 'Frenchy', '#B32359'], ['N', 'Nadine', '#1D6E7A']];
+
+export function Board({ orders, update, advance, setOpen, setToast }) {
+  const [who, setWho] = useState('all');
+  const [over, setOver] = useState(null);
+  const today = new Date(2026, 11, TODAY.d);
+  const days = Array.from({ length: 8 }, (_, i) => addDays(today, i));
+  const list = orders.filter((o) => ['baking', 'ready'].includes(o.status) && days.some((d) => sameDay(o, d)) && (who === 'all' || (o.who || 'F') === who)).sort((a, b) => sortKey(a) - sortKey(b));
+  const stageOf = (o) => o.stage || (o.status === 'ready' ? 'boxed' : 'bake');
+  const move = (o, st) => {
+    if (stageOf(o) === st) return;
+    update(o.id, { stage: st });
+    if (st === 'boxed' && o.status === 'baking') advance(o);
+    else if (st !== 'boxed' && o.status === 'ready') update(o.id, { status: 'baking' });
+    else setToast(`${first(o.name)}: ${STAGES.find((s) => s[0] === st)[1].toLowerCase()}.`);
+  };
+  const when = (o) => { const d = dateOfO(o); const diff = Math.round((d - today) / 864e5); return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : DOW[d.getDay()].slice(0, 3); };
+  return (
+    <div className="fd-fade">
+      <div className="fd-head">
+        <div><h1 className="fd-h1">Kitchen board</h1><p className="fd-sub">Every cake for the next week, from oven to box. Drag a card, or tap the arrow to move it along.</p></div>
+        <div className="fd-seg" style={{ flex: 'none' }}>{[['all', 'Everyone'], ...TEAM.map(([k, n]) => [k, n])].map(([k, l]) => <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)}>{l}</button>)}</div>
+      </div>
+      <div className="fd-kb">
+        {STAGES.map(([k, l], si) => {
+          const col = list.filter((o) => stageOf(o) === k);
+          return (
+            <section key={k} className={'fd-kcol' + (over === k ? ' over' : '')} onDragOver={(e) => { e.preventDefault(); setOver(k); }} onDragLeave={() => setOver(null)} onDrop={(e) => { e.preventDefault(); setOver(null); const o = orders.find((x) => String(x.id) === e.dataTransfer.getData('text/plain')); if (o) move(o, k); }}>
+              <h2><span>{l}</span><i>{col.length}</i></h2>
+              {col.length === 0 && <p className="fd-kempty">Drop a cake here</p>}
+              {col.map((o) => {
+                const fl = flagsOf(o), w = TEAM.find((t) => t[0] === (o.who || 'F'));
+                return (
+                  <article key={o.id} className="fd-kcard" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(o.id))}>
+                    <header><span className={'fd-when' + (when(o) === 'Today' ? ' hot' : '')}>{when(o)}{o.time ? `, ${o.time}` : ''}</span>
+                      <button type="button" className="fd-who" style={{ background: w[2] }} title={`Assigned to ${w[1]}. Tap to switch.`} onClick={() => update(o.id, { who: (o.who || 'F') === 'F' ? 'N' : 'F' })}>{w[0]}</button></header>
+                    <button type="button" className="fd-kname" onClick={() => setOpen(o.id)}>{o.name}</button>
+                    <p>{o.item}</p>
+                    <ul className="fd-kdet">
+                      <li>{o.inside}</li>
+                      <li>{o.how.startsWith('Delivery') ? o.how : 'Pickup at the shop'}</li>
+                      {fl.map(([t]) => <li key={t} className="flag">{t}</li>)}
+                    </ul>
+                    <footer>
+                      {si > 0 && <button type="button" aria-label={`Move back to ${STAGES[si - 1][1]}`} onClick={() => move(o, STAGES[si - 1][0])}>‹</button>}
+                      {si < STAGES.length - 1 && <button type="button" className="fwd" onClick={() => move(o, STAGES[si + 1][0])}>{STAGES[si + 1][1]} ›</button>}
+                    </footer>
+                  </article>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+const dateOfO = (o) => new Date(o.m <= 6 ? 2027 : 2026, o.m - 1, o.d);
+
+/* ======================================================================
+   COUNTER: register, today's pickups, catalog
+   ====================================================================== */
+function PayModal({ amount, title, onDone, onClose }) {
+  const [out, close] = useExit(onClose);
+  const [m, setM] = useState(null);
+  const [st, setSt] = useState('pick');
+  const [given, setGiven] = useState('');
+  const card = () => { setM('card'); setSt('wait'); setTimeout(() => setSt('ok'), 1700); };
+  const g = Number(given) || 0;
+  return (
+    <div className={'fd-overlay center' + (out ? ' out' : '')} onClick={close}>
+      <div className="fd-modal" role="dialog" aria-modal="true" aria-label="Take payment" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="fd-round sm" aria-label="Close" style={{ float: 'right' }} onClick={close}>×</button>
+        <p style={{ margin: 0, fontSize: 13.5, fontWeight: 700, color: '#B32359' }}>{title}</p>
+        <p className="fd-serif" style={{ margin: '4px 0 14px', fontSize: 48, lineHeight: 1 }}>{cents(amount)}</p>
+        {st === 'pick' && (
+          <div className="fd-paygrid">
+            <button type="button" onClick={card}><b>Card</b><small>Tap, insert or swipe</small></button>
+            <button type="button" onClick={() => { setM('cash'); setSt('cash'); }}><b>Cash</b><small>Work out the change</small></button>
+            <button type="button" onClick={() => { setM('zelle'); setSt('zelle'); }}><b>Zelle or Cash App</b><small>Show the shop code</small></button>
+          </div>
+        )}
+        {st === 'wait' && <div className="fd-reader"><span className="pulse" /><b>Waiting for the card</b><small>Ask them to tap or insert. Works with Stripe Terminal or Tap to Pay on iPhone, set up during onboarding.</small></div>}
+        {st === 'cash' && (
+          <div>
+            <div className="fd-pchips">{[amount, 20, 50, 100].filter((x, i) => i === 0 || x > amount).map((x) => <button key={x} type="button" aria-pressed={g === x} onClick={() => setGiven(String(x))}>{x === amount ? 'Exact' : '$' + x}</button>)}</div>
+            <label className="fd-price" style={{ marginTop: 10, width: 'fit-content' }}><span aria-hidden="true">$</span><input inputMode="decimal" value={given} placeholder="Cash given" onChange={(e) => setGiven(e.target.value.replace(/[^\d.]/g, ''))} style={{ width: 140 }} /></label>
+            <p style={{ fontSize: 18, margin: '12px 0' }}>{g >= amount ? <>Change due <b className="fd-serif" style={{ fontSize: 28, fontWeight: 400 }}>{cents(Math.round((g - amount) * 100) / 100)}</b></> : <span className="muted">Enter what they hand you.</span>}</p>
+            <button type="button" className="fd-btn primary" disabled={g < amount} style={{ opacity: g >= amount ? 1 : 0.5 }} onClick={() => setSt('ok')}>Done, cash in drawer</button>
+          </div>
+        )}
+        {st === 'zelle' && (
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="fd-qr" aria-hidden="true">{Array.from({ length: 49 }, (_, i) => <i key={i} style={{ opacity: (i * 7 + (i % 5) * 3) % 3 ? 1 : 0 }} />)}</div>
+            <div style={{ flex: 1, minWidth: 180 }}><p style={{ margin: '0 0 10px', fontSize: 14.5 }}>Have them scan to pay the shop, then check your phone for the payment.</p><button type="button" className="fd-btn primary" onClick={() => setSt('ok')}>Payment received</button></div>
+          </div>
+        )}
+        {st === 'ok' && (
+          <div className="fd-paid">
+            <svg viewBox="0 0 52 52" className="fd-check" aria-hidden="true"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg>
+            <p className="fd-serif" style={{ fontSize: 26, margin: '8px 0 4px' }}>Paid{m === 'card' ? ' by card' : m === 'cash' ? ' in cash' : ''}</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 12 }}>
+              <button type="button" className="fd-btn" onClick={() => onDone(m, 'text')}>Text receipt</button>
+              <button type="button" className="fd-btn" onClick={() => onDone(m, 'email')}>Email receipt</button>
+              <button type="button" className="fd-btn primary" onClick={() => onDone(m, null)}>No receipt</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Register({ catalog, setCatalog, sales, setSales, setToast }) {
+  const items = catalog.filter((c) => c.pos);
+  const cats = ['All', ...Array.from(new Set(items.map((c) => c.cat)))];
+  const [cat, setCat] = useState('All');
+  const [q, setQ] = useState('');
+  const [cart, setCart] = useState([]);
+  const [disc, setDisc] = useState(0);
+  const [tax, setTax] = useState(false);
+  const [pay, setPay] = useState(false);
+  const [pop, setPop] = useState(null);
+  const shown = items.filter((c) => (cat === 'All' || c.cat === cat) && c.n.toLowerCase().includes(q.toLowerCase()));
+  const add = (c) => { if (c.stock <= 0) { setToast(`${c.n} is out of stock.`); return; } const inCart = (cart.find((x) => x.id === c.id) || { q: 0 }).q; if (inCart >= c.stock) { setToast(`Only ${c.stock} ${c.n} left.`); return; } setCart(inCart ? cart.map((x) => (x.id === c.id ? { ...x, q: x.q + 1 } : x)) : [...cart, { id: c.id, n: c.n, p: c.p, q: 1 }]); setPop(c.id); setTimeout(() => setPop(null), 280); };
+  const sub = cart.reduce((a, c) => a + c.p * c.q, 0);
+  const off = Math.round(sub * disc) / 100;
+  const tx = tax ? Math.round((sub - off) * 8.875) / 100 : 0;
+  const total = Math.round((sub - off + tx) * 100) / 100;
+  const todays = sales.filter((s) => s.day === TODAY.d && s.m === TODAY.m);
+  const done = (method, receipt) => {
+    setSales([{ id: 's' + Date.now(), m: TODAY.m, day: TODAY.d, at: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), items: cart.map((c) => [c.n, c.q]), total, method, kind: 'Register' }, ...sales]);
+    setCatalog(catalog.map((c) => { const l = cart.find((x) => x.id === c.id); return l ? { ...c, stock: Math.max(0, c.stock - l.q) } : c; }));
+    setCart([]); setDisc(0); setPay(false);
+    setToast(`Sale saved, ${cents(total)}.${receipt ? ` Receipt ${receipt === 'text' ? 'texted' : 'emailed'}.` : ''}`);
+  };
+  return (
+    <div className="fd-fade">
+      <div className="fd-head">
+        <div><h1 className="fd-h1">Register</h1><p className="fd-sub">Ring up walk-ins. Same items and stock as your online shop.</p></div>
+        <div className="fd-strip"><span><small>Today</small><b><Num v={todays.length} /> sales</b></span><span><small>Taken in</small><b><Num v={todays.reduce((a, s) => a + s.total, 0)} f={cents} /></b></span></div>
+      </div>
+      <div className="fd-pos">
+        <section>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+            <input className="fd-search" placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
+            <div className="fd-pchips">{cats.map((c) => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
+          </div>
+          <div className="fd-tiles2">
+            {shown.map((c) => (
+              <button key={c.id} type="button" className={'fd-item' + (c.stock <= 0 ? ' out' : '') + (pop === c.id ? ' pop' : '')} onClick={() => add(c)}>
+                {c.img ? <img src={`/images/${c.img}.jpg`} alt="" /> : <span className="ph">{initials(c.n)}</span>}
+                <b>{c.n}</b>
+                <span><em>{cents(c.p)}</em><small>{c.stock <= 0 ? 'Out' : `${c.stock} left`}</small></span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <aside className="fd-ticket">
+          <h2 className="fd-serif" style={{ margin: 0, fontSize: 24 }}>Current sale</h2>
+          {cart.length === 0 ? <p className="fd-note">Tap items to add them.</p> : (
+            <ul>
+              {cart.map((c) => (
+                <li key={c.id} className="fd-tline">
+                  <span><b>{c.n}</b><small>{cents(c.p)} each</small></span>
+                  <span className="fd-pm"><button type="button" aria-label={`One less ${c.n}`} onClick={() => setCart(cart.map((x) => (x.id === c.id ? { ...x, q: x.q - 1 } : x)).filter((x) => x.q > 0))}>−</button><b style={{ minWidth: 22, textAlign: 'center', alignSelf: 'center', fontSize: 14 }}>{c.q}</b><button type="button" aria-label={`One more ${c.n}`} onClick={() => add(catalog.find((x) => x.id === c.id))}>+</button></span>
+                  <b className="amt">{cents(Math.round(c.p * c.q * 100) / 100)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="fd-pchips" style={{ marginTop: 10 }}>{[0, 10, 15].map((d) => <button key={d} type="button" aria-pressed={disc === d} onClick={() => setDisc(d)}>{d ? `${d}% off` : 'No discount'}</button>)}<button type="button" aria-pressed={tax} onClick={() => setTax(!tax)}>Sales tax 8.875%</button></div>
+          <div className="fd-sum">
+            <div><span>Subtotal</span><b>{cents(sub)}</b></div>
+            {off > 0 && <div><span>Discount</span><b>−{cents(off)}</b></div>}
+            {tax && <div><span>Tax</span><b>{cents(tx)}</b></div>}
+            <div className="tot"><span>Total</span><b className="fd-serif"><Num v={total} f={cents} /></b></div>
+          </div>
+          <button type="button" className="fd-btn primary fd-charge" disabled={!cart.length} onClick={() => setPay(true)}>Charge {cents(total)}</button>
+          {cart.length > 0 && <button type="button" className="fd-linkbtn" style={{ marginTop: 6 }} onClick={() => setCart([])}>Clear sale</button>}
+          {todays.length > 0 && (
+            <>
+              <h3 className="fd-ed-h">Today's sales</h3>
+              {todays.slice(0, 5).map((s) => <div key={s.id} className="fd-row"><span><b>{s.items.map(([n, q]) => `${q} ${n}`).join(', ')}</b><small>{s.at}, {s.method}</small></span><b>{cents(s.total)}</b></div>)}
+            </>
+          )}
+        </aside>
+      </div>
+      {cart.length > 0 && <button type="button" className="fd-mcharge" onClick={() => setPay(true)}><span>{cart.reduce((x, c) => x + c.q, 0)} items</span><b>Charge {cents(total)}</b></button>}
+      {pay && <PayModal amount={total} title="Walk-in sale" onClose={() => setPay(false)} onDone={done} />}
+    </div>
+  );
+}
+
+export function Pickups({ orders, update, setOpen, setToast }) {
+  const [pay, setPay] = useState(null);
+  const today = new Date(2026, 11, TODAY.d);
+  const days = [today, addDays(today, 1)];
+  const list = orders.filter((o) => ['baking', 'ready', 'done'].includes(o.status) && !o.declined && days.some((d) => sameDay(o, d))).sort((a, b) => sortKey(a) - sortKey(b) || String(a.time).localeCompare(String(b.time)));
+  const bal = (o) => (o.shop ? (o.paid ? 0 : o.total) : o.balPaid ? 0 : o.total - deposit(o));
+  const hand = (o, m) => { update(o.id, (x) => ({ status: 'done', balPaid: true, paid: true, log: [...(x.log || []), [`${o.how.startsWith('Delivery') ? 'Delivered' : 'Picked up'}${m ? `, balance paid by ${m}` : ''}`, `Dec ${TODAY.d}`]] })); setPay(null); setToast(`${first(o.name)} has the cake. Thank you note goes out tomorrow.`); };
+  return (
+    <div className="fd-fade">
+      <div className="fd-head"><div><h1 className="fd-h1">Pickups</h1><p className="fd-sub">Today and tomorrow. Collect what's left, hand it over, done.</p></div></div>
+      {days.map((d, di) => {
+        const ls = list.filter((o) => sameDay(o, d));
+        return (
+          <section key={di} style={{ marginTop: 22 }}>
+            <h2 className="fd-serif" style={{ margin: '0 0 10px', fontSize: 26 }}>{di === 0 ? 'Today' : 'Tomorrow'} <span style={{ fontFamily: "'Hanken Grotesk', sans-serif", fontSize: 14, color: '#8A4459' }}>{mdLabel(d)}, {ls.length} handover{ls.length === 1 ? '' : 's'}</span></h2>
+            {ls.length === 0 && <p className="fd-note">Nothing due.</p>}
+            <div className="fd-plist">
+              {ls.map((o) => {
+                const b = bal(o), dn = o.status === 'done';
+                return (
+                  <div key={o.id} className={'fd-pick' + (dn ? ' done' : '')}>
+                    <span className="time fd-serif">{o.time || 'Any time'}</span>
+                    <button type="button" className="who" onClick={() => setOpen(o.id)}><b>{o.name}</b><small>{o.item}</small></button>
+                    <span className="how">{o.how.startsWith('Delivery') ? o.how : 'Pickup'}</span>
+                    <Dot status={o.status} />
+                    <span className="due">{dn ? 'Paid in full' : b > 0 ? <b style={{ color: '#B7791F' }}>{cents(b)} due</b> : <b style={{ color: '#2E7D4F' }}>Paid</b>}</span>
+                    {!dn && (b > 0 ? <button type="button" className="fd-btn sm gold" onClick={() => setPay(o)}>Collect {cents(b)}</button> : <button type="button" className="fd-btn sm green" onClick={() => hand(o)}>Hand over</button>)}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+      {pay && <PayModal amount={bal(pay)} title={`Balance for ${pay.name}`} onClose={() => setPay(null)} onDone={(m) => hand(pay, m)} />}
+    </div>
+  );
+}
+
+export function Catalog({ catalog, setCatalog, setToast }) {
+  const [add, setAdd] = useState({ n: '', cat: 'Pies', p: '' });
+  const set = (id, patch) => setCatalog(catalog.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  const cats = Array.from(new Set(catalog.map((c) => c.cat)));
+  return (
+    <div className="fd-fade">
+      <div className="fd-head"><div><h1 className="fd-h1">Catalog</h1><p className="fd-sub">One list for the register and the online shop. Stock goes down with every sale, at the counter or online.</p></div></div>
+      <div className="fd-tablewrap" style={{ marginTop: 20 }}>
+        <table className="fd-table">
+          <thead><tr><th>Item</th><th>Category</th><th className="r">Price</th><th>Stock</th><th>Register</th><th>Online shop</th><th>Homepage</th></tr></thead>
+          <tbody>
+            {catalog.map((c) => (
+              <tr key={c.id} style={{ cursor: 'default' }}>
+                <td><span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{c.img ? <img src={`/images/${c.img}.jpg`} alt="" style={{ width: 38, height: 38, borderRadius: 9, objectFit: 'cover' }} /> : <span className="fd-av" style={{ borderRadius: 9, width: 38, height: 38 }}>{initials(c.n)}</span>}<input className="fd-qlabel" style={{ margin: 0 }} value={c.n} aria-label="Item name" onChange={(e) => set(c.id, { n: e.target.value })} /></span></td>
+                <td>{c.cat}</td>
+                <td className="r"><label className="fd-mini">$<input value={c.p} aria-label={`Price of ${c.n}`} onChange={(e) => set(c.id, { p: Number(e.target.value.replace(/[^\d.]/g, '')) || 0 })} /></label></td>
+                <td><span className="fd-pm" style={{ alignItems: 'center' }}><button type="button" aria-label="Less stock" onClick={() => set(c.id, { stock: Math.max(0, c.stock - 1) })}>−</button><b style={{ minWidth: 30, textAlign: 'center', fontSize: 14, color: c.stock <= 0 ? '#B32359' : c.stock <= 3 ? '#B7791F' : undefined }}>{c.stock}</b><button type="button" aria-label="More stock" onClick={() => set(c.id, { stock: c.stock + 1 })}>+</button></span></td>
+                <td><Switch on={c.pos} label={`${c.n} on the register`} onClick={() => set(c.id, { pos: !c.pos })} /></td>
+                <td><Switch on={c.online} label={`${c.n} in the online shop`} onClick={() => set(c.id, { online: !c.online })} /></td>
+                <td><Switch on={!!c.home && c.online} label={`${c.n} on the homepage`} onClick={() => set(c.id, { home: !c.home, online: c.home ? c.online : true })} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <form className="fd-box fd-addrow" onSubmit={(e) => { e.preventDefault(); if (!add.n.trim() || !Number(add.p)) return; setCatalog([...catalog, { id: 'c' + Date.now(), n: add.n.trim(), cat: add.cat, p: Number(add.p), stock: 10, pos: true, online: false, img: null }]); setAdd({ n: '', cat: add.cat, p: '' }); setToast('Item added to the register.'); }}>
+        <b>Add an item</b>
+        <input className="fd-in" placeholder="Name" value={add.n} onChange={(e) => setAdd({ ...add, n: e.target.value })} />
+        <select className="fd-in" value={add.cat} onChange={(e) => setAdd({ ...add, cat: e.target.value })}>{cats.map((c) => <option key={c}>{c}</option>)}</select>
+        <input className="fd-in" placeholder="Price" inputMode="decimal" value={add.p} onChange={(e) => setAdd({ ...add, p: e.target.value.replace(/[^\d.]/g, '') })} />
+        <button type="submit" className="fd-btn primary">Add</button>
+      </form>
+    </div>
+  );
+}
+
+/* ======================================================================
+   PAYMENTS
+   ====================================================================== */
+export function Payments({ orders, update, sales, holiday, setOpen, setToast }) {
+  const [filter, setFilter] = useState('all');
+  const [refund, setRefund] = useState(null);
+  const [link, setLink] = useState({ amt: '', what: '', who: '' });
+  const [made, setMade] = useState(null);
+  const [autoBal, setAutoBal] = useState(true);
+  const tx = useMemo(() => {
+    const t = [];
+    orders.forEach((o) => {
+      if (o.declined) return;
+      if (o.shop) { if (o.paid) t.push({ id: 'o' + o.id, d: o.d, m: o.m, who: o.name, kind: 'Online shop', how: 'Card', amt: o.total, oid: o.id, ref: o.refunded }); return; }
+      if (['baking', 'ready', 'done'].includes(o.status) && o.total) t.push({ id: 'd' + o.id, d: Math.max(1, (o.m === 12 ? o.d : 30) - 7), m: o.m === 12 ? 12 : 11, who: o.name, kind: 'Deposit', how: 'Card', amt: deposit(o), oid: o.id, ref: o.refunded });
+      if (o.status === 'done' && o.total && !o.shop) t.push({ id: 'b' + o.id, d: o.d, m: o.m, who: o.name, kind: 'Balance', how: o.via === 'Walk-in' ? 'Cash' : 'Card', amt: o.total - deposit(o), oid: o.id });
+    });
+    sales.forEach((s) => t.push({ id: s.id, d: s.day, m: s.m, who: 'Walk-in', kind: 'Register', how: s.method === 'card' ? 'Card' : s.method === 'cash' ? 'Cash' : 'Zelle', amt: s.total }));
+    holiday.orders.filter((o) => o.paid).forEach((o) => t.push({ id: o.id, d: 6, m: 12, who: o.name, kind: 'Holiday', how: 'Card', amt: Object.entries(o.items).reduce((a, [n, q]) => a + q * ((holiday.items.find((i) => i.n === n) || { p: 0 }).p), 0) }));
+    return t.sort((a, b) => b.m - a.m || b.d - a.d);
+  }, [orders, sales, holiday]);
+  const dec = tx.filter((t) => t.m === 12 && !t.ref);
+  const collected = dec.reduce((a, t) => a + t.amt, 0);
+  const upcoming = orders.filter((o) => ['baking', 'ready'].includes(o.status) && !o.shop && !o.balPaid && o.total);
+  const held = upcoming.reduce((a, o) => a + deposit(o), 0);
+  const due = upcoming.reduce((a, o) => a + o.total - deposit(o), 0);
+  const waiting = orders.filter((o) => o.status === 'quoted');
+  const fees = Math.round(dec.filter((t) => t.how === 'Card').reduce((a, t) => a + t.amt * 0.029 + 0.3, 0) * 100) / 100;
+  const shown = tx.filter((t) => filter === 'all' || (filter === 'refunds' ? t.ref : t.kind === filter));
+  return (
+    <div className="fd-fade">
+      <div className="fd-head">
+        <div><h1 className="fd-h1">Payments</h1><p className="fd-sub">Deposits, balances, register and online sales in one place. Paid out to your bank every day.</p></div>
+        <div className="fd-stripe"><i />Stripe connected <small>Demo account. Live keys go in during setup.</small></div>
+      </div>
+      <div className="fd-tiles">
+        {[['#2E7D4F', 'Collected in December', collected, `${dec.length} payments, ${cents(fees)} in card fees`], ['#4F1427', 'Deposits held', held, `For ${upcoming.length} upcoming cakes`], ['#B7791F', 'Balances still due', due, 'Collected at pickup or by link'], ['#1D6E7A', 'Next payout', Math.round(collected * 0.18), 'Tue, Dec 8 to Chase ending 2208']].map(([c, t, v, s]) => (
+          <div className="fd-tile" key={t}><span className="fd-dot" style={{ color: '#4A1F2E' }}><i style={{ background: c }} />{t}</span><span className="fd-serif" style={{ fontSize: 32, lineHeight: 1.2 }}><Num v={v} f={money} /></span><small>{s}</small></div>
+        ))}
+      </div>
+      <div className="fd-split" style={{ marginTop: 16, alignItems: 'start' }}>
+        <section className="fd-box">
+          <h2 className="fd-serif fd-h2">Balances due <small>Upcoming cakes with a deposit paid</small></h2>
+          {upcoming.sort((a, b) => sortKey(a) - sortKey(b)).map((o) => (
+            <div className="fd-row" key={o.id}>
+              <button type="button" className="fd-rowbtn" style={{ flex: 1, textAlign: 'left' }} onClick={() => setOpen(o.id)}><b>{o.name}</b><small>{shortDate(o)} · {cents(deposit(o))} paid of {cents(o.total)}</small></button>
+              <b style={{ minWidth: 70, textAlign: 'right' }}>{cents(o.total - deposit(o))}</b>
+              <button type="button" className="fd-btn sm" onClick={() => { update(o.id, (x) => ({ log: [...(x.log || []), ['Balance link sent', `Dec ${TODAY.d}`]] })); setToast(`Balance link texted to ${first(o.name)}.`); }}>Send link</button>
+            </div>
+          ))}
+          <div className="fd-row" style={{ marginTop: 6 }}><span><b>Charge balances by themselves</b><small>2 days before pickup, to the card used for the deposit. Customers get a heads up text first.</small></span><Switch on={autoBal} label="Charge balances automatically" onClick={() => setAutoBal(!autoBal)} /></div>
+          {waiting.length > 0 && <>
+            <h3 className="fd-ed-h">Waiting on a deposit</h3>
+            {waiting.map((o) => (
+              <div className="fd-row" key={o.id}><span><b>{o.name}</b><small>Quote {cents(o.total)}, deposit {cents(deposit(o))} · {shortDate(o)}</small></span><button type="button" className="fd-btn sm gold" onClick={() => setToast(`Deposit link resent to ${first(o.name)}.`)}>Resend link</button></div>
+            ))}
+          </>}
+        </section>
+        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Payment link</h2>
+            <p className="fd-note" style={{ marginTop: 0 }}>For a deposit by DM, a last minute extra, or anything off the form.</p>
+            {made ? (
+              <div className="fd-linkout">
+                <code>{made}</code>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <button type="button" className="fd-btn sm primary" onClick={() => { navigator.clipboard?.writeText(made); setToast('Link copied.'); }}>Copy</button>
+                  <button type="button" className="fd-btn sm" onClick={() => setToast(`Link texted${link.who ? ' to ' + link.who : ''}.`)}>Text it</button>
+                  <button type="button" className="fd-btn sm" onClick={() => { setMade(null); setLink({ amt: '', what: '', who: '' }); }}>New link</button>
+                </div>
+              </div>
+            ) : (
+              <div className="fd-form2" style={{ marginTop: 0 }}>
+                <label>Amount<input className="fd-in" inputMode="decimal" placeholder="$" value={link.amt} onChange={(e) => setLink({ ...link, amt: e.target.value.replace(/[^\d.]/g, '') })} /></label>
+                <label>For<input className="fd-in" placeholder="Name" value={link.who} onChange={(e) => setLink({ ...link, who: e.target.value })} /></label>
+                <label className="span2">What it's for<input className="fd-in" placeholder="Deposit for the Jan 9 baptism cake" value={link.what} onChange={(e) => setLink({ ...link, what: e.target.value })} /></label>
+                <div className="span2"><BusyButton className="fd-btn primary" disabled={!Number(link.amt)} onClick={() => setMade(`pay.frenchycakes.com/${Math.random().toString(36).slice(2, 8)}`)}>Create {Number(link.amt) ? cents(Number(link.amt)) + ' ' : ''}link</BusyButton></div>
+              </div>
+            )}
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Payouts</h2>
+            {[['Mon, Dec 7', Math.round(collected * 0.22)], ['Sat, Dec 5', Math.round(collected * 0.31)], ['Fri, Dec 4', Math.round(collected * 0.12)]].map(([d, a]) => <div className="fd-row" key={d}><span><b>{d}</b><small>To Chase ending 2208</small></span><b>{money(a)}</b></div>)}
+            <p className="fd-note">Card fees: 2.9% + 30¢ per card payment, taken before payout.</p>
+          </section>
+        </div>
+      </div>
+      <div className="fd-head" style={{ marginTop: 28 }}><h2 className="fd-serif" style={{ margin: 0, fontSize: 28 }}>Transactions</h2></div>
+      <div className="fd-subtabs">{[['all', 'All'], ['Deposit', 'Deposits'], ['Balance', 'Balances'], ['Register', 'Register'], ['Online shop', 'Online'], ['Holiday', 'Holiday'], ['refunds', 'Refunds']].map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l} <span>{tx.filter((t) => k === 'all' || (k === 'refunds' ? t.ref : t.kind === k)).length}</span></button>)}</div>
+      <div className="fd-tablewrap">
+        <table className="fd-table">
+          <thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Paid by</th><th className="r">Amount</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {shown.slice(0, 40).map((t) => (
+              <tr key={t.id} style={{ cursor: t.oid ? 'pointer' : 'default' }} onClick={() => t.oid && setOpen(t.oid)}>
+                <td>{MONTHS[t.m - 1]} {t.d}</td><td><b>{t.who}</b></td><td>{t.kind}</td><td>{t.how}</td><td className="r">{cents(Math.round(t.amt * 100) / 100)}</td>
+                <td>{t.ref ? <span className="fd-dot" style={{ color: '#9E1F4E' }}><i style={{ background: '#9E1F4E' }} />Refunded</span> : <span className="fd-dot" style={{ color: '#2E7D4F' }}><i style={{ background: '#2E7D4F' }} />Paid</span>}</td>
+                <td onClick={(e) => e.stopPropagation()}>{t.oid && !t.ref && <button type="button" className="fd-linkbtn" onClick={() => setRefund(t)}>Refund</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {refund && <RefundModal t={refund} onClose={() => setRefund(null)} onDone={(amt) => { update(refund.oid, (x) => ({ refunded: true, log: [...(x.log || []), [`Refunded ${cents(amt)}`, `Dec ${TODAY.d}`]] })); setRefund(null); setToast(`Refund of ${cents(amt)} on its way. It lands in 5 to 10 days.`); }} />}
+    </div>
+  );
+}
+
+function RefundModal({ t, onClose, onDone }) {
+  const [out, close] = useExit(onClose);
+  const [amt, setAmt] = useState(String(t.amt));
+  const [why, setWhy] = useState('Customer cancelled');
+  return (
+    <div className={'fd-overlay center' + (out ? ' out' : '')} onClick={close}>
+      <div className="fd-modal" role="dialog" aria-modal="true" aria-label="Refund" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="fd-round sm" aria-label="Close" style={{ float: 'right' }} onClick={close}>×</button>
+        <h2 className="fd-serif" style={{ margin: 0, fontSize: 30 }}>Refund {t.who}</h2>
+        <p className="fd-note">{t.kind} of {cents(t.amt)} on {MONTHS[t.m - 1]} {t.d}, paid by {t.how.toLowerCase()}.</p>
+        <div className="fd-form2">
+          <label>Amount<input className="fd-in" value={amt} inputMode="decimal" onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))} /></label>
+          <label>Reason<select className="fd-in" value={why} onChange={(e) => setWhy(e.target.value)}>{['Customer cancelled', 'Changed the date', 'Something went wrong', 'Other'].map((x) => <option key={x}>{x}</option>)}</select></label>
+        </div>
+        <div className="fd-warn">Refunds can't be undone. Card fees from the original payment aren't returned.</div>
+        <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+          <BusyButton className="fd-btn danger" disabled={!(Number(amt) > 0 && Number(amt) <= t.amt)} onClick={() => onDone(Number(amt))}>Refund {Number(amt) ? cents(Number(amt)) : ''}</BusyButton>
+          <button type="button" className="fd-btn" onClick={close}>Keep it</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ======================================================================
+   MARKETING: reviews, campaigns, Google
+   ====================================================================== */
+const REVIEWS = [
+  ['Grace A.', 5, '2 days ago', 'The baptism cake was even prettier than the picture. Delivery and setup were perfect.', null],
+  ['Victoria B.', 5, '4 days ago', 'Guava and cream cheese is my new favorite. Everyone asked where the cake was from.', 'Thank you Victoria! Guava is my favorite too.'],
+  ['Marcus B.', 5, '1 week ago', 'Ordered a graduation cake on short notice. Frenchy made it happen.', null],
+  ['Darnell H.', 4, '3 weeks ago', 'Beautiful number cake and great taste. Pickup took a few minutes longer than planned.', 'Thank you Darnell, and sorry about the wait. Next time it will be boxed and ready.'],
+  ['Natia D.', 5, '1 month ago', 'Third year ordering for my daughter. Never disappoints.', null]
+];
+
+export function Reviews({ auto, setAuto, setToast }) {
+  const [rs, setRs] = useState(REVIEWS);
+  const [reply, setReply] = useState(null);
+  const dist = [[5, 79], [4, 6], [3, 1], [2, 0], [1, 1]];
+  return (
+    <div className="fd-fade">
+      <div className="fd-head"><div><h1 className="fd-h1">Reviews</h1><p className="fd-sub">Your Google reviews, and the thank you notes that ask for them.</p></div>
+        <button type="button" className="fd-btn" onClick={() => { navigator.clipboard?.writeText('g.page/r/frenchycakes/review'); setToast('Review link copied. Put it on your receipts and Instagram.'); }}>Copy review link</button></div>
+      <div className="fd-split" style={{ marginTop: 20 }}>
+        <section className="fd-hero pink" style={{ alignItems: 'center' }}>
+          <div style={{ textAlign: 'center', flex: 'none' }}>
+            <p className="fd-serif" style={{ fontSize: 84, lineHeight: 0.9, margin: 0 }}><Num v={4.9} f={(n) => n.toFixed(1)} /></p>
+            <p style={{ margin: '6px 0 0', color: '#E9A820', fontSize: 22, letterSpacing: 2 }} aria-label="5 stars">★★★★★</p>
+            <p style={{ margin: '4px 0 0', fontSize: 14, color: '#7A3C50' }}>87 Google reviews</p>
+          </div>
+          <div style={{ flex: '1 1 260px' }}>
+            {dist.map(([s, n]) => <div key={s} className="fd-dist"><span>{s}★</span><i><b style={{ width: `${(n / 87) * 100}%` }} /></i><em>{n}</em></div>)}
+            <p style={{ margin: '14px 0 0', fontSize: 15, color: '#7A3C50', lineHeight: 1.5 }}><b>+9 this month</b>, up from 3 in October. Most came from the thank you note after pickup.</p>
+          </div>
+        </section>
+        <section className="fd-box">
+          <h2 className="fd-serif fd-h2">Asking for reviews</h2>
+          <div className="fd-kv"><span>Thank you notes sent in November</span><b>31</b></div>
+          <div className="fd-kv"><span>Left a review</span><b>14, that's 45%</b></div>
+          <div className="fd-kv"><span>Average time to review</span><b>Same day</b></div>
+          <div className="fd-row" style={{ marginTop: 8 }}><span><b>Ask after every pickup</b><small>Thank you note with your review link, the next morning.</small></span><Switch on={!!auto.thx} label="Ask after every pickup" onClick={() => setAuto({ ...auto, thx: !auto.thx })} /></div>
+          <div className="fd-row"><span><b>Only ask happy customers</b><small>Skip anyone who had a refund or a complaint.</small></span><Switch on label="Only ask happy customers" onClick={() => setToast('Kept on. You can change this during setup.')} /></div>
+        </section>
+      </div>
+      <h2 className="fd-serif" style={{ margin: '30px 0 12px', fontSize: 28 }}>Latest reviews</h2>
+      <div className="fd-revs">
+        {rs.map(([n, s, w, t, r], i) => (
+          <article key={i} className="fd-box">
+            <header style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="fd-av">{initials(n)}</span><span style={{ flex: 1 }}><b>{n}</b><small style={{ display: 'block', color: '#8A4459', fontSize: 12.5 }}>{w} on Google</small></span><span style={{ color: '#E9A820' }}>{'★'.repeat(s)}<span style={{ color: '#EAD9DF' }}>{'★'.repeat(5 - s)}</span></span></header>
+            <p style={{ margin: '10px 0 0', fontSize: 14.5, lineHeight: 1.55 }}>{t}</p>
+            {r ? <p className="fd-reply" style={{ marginTop: 10 }}><b>You replied:</b> {r}</p> : reply === i ? (
+              <div style={{ marginTop: 10 }}>
+                <textarea className="fd-in" rows={3} defaultValue={`Thank you so much, ${n.split(' ')[0]}! It was a joy to make. See you for the next one.`} id={'rv' + i} />
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  <BusyButton className="fd-btn sm primary" onClick={() => { const v = document.getElementById('rv' + i).value; setRs(rs.map((x, j) => (j === i ? [x[0], x[1], x[2], x[3], v] : x))); setReply(null); setToast('Reply posted to Google.'); }}>Post reply</BusyButton>
+                  <button type="button" className="fd-btn sm" onClick={() => setReply(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : <button type="button" className="fd-btn sm" style={{ marginTop: 10 }} onClick={() => setReply(i)}>Reply</button>}
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const AUD = [['all', 'Everyone', 58], ['regulars', 'Regulars', 22], ['birthday', 'Birthdays in January', 6], ['quiet', 'Quiet for 4+ months', 9], ['holiday', 'Bought last Christmas', 17]];
+const START_CAMPAIGNS = [
+  { id: 1, name: 'Christmas preorders are open', ch: 'Email and text', aud: 'Everyone', st: 'Sent', when: 'Dec 1', sent: 58, open: 41, orders: 9, rev: 1240 },
+  { id: 2, name: 'Birthday reminder', ch: 'Text', aud: 'Birthdays next month', st: 'Automatic', when: 'Every month, on the 1st', sent: 23, open: 23, orders: 7, rev: 1515 },
+  { id: 3, name: 'We miss you', ch: 'Email', aud: 'Quiet for 4+ months', st: 'Scheduled', when: 'Sat, Dec 12, 10am', sent: 0, open: 0, orders: 0, rev: 0 },
+  { id: 4, name: "Valentine's heart cakes", ch: 'Email and text', aud: 'Everyone', st: 'Draft', when: 'Not scheduled', sent: 0, open: 0, orders: 0, rev: 0 }
+];
+
+export function Campaigns({ setToast }) {
+  const [cs, setCs] = useState(START_CAMPAIGNS);
+  const [mk, setMk] = useState(null);
+  return (
+    <div className="fd-fade">
+      <div className="fd-head"><div><h1 className="fd-h1">Campaigns</h1><p className="fd-sub">Bring people back for birthdays, holidays and new flavors. Sent from your shop name.</p></div>
+        <button type="button" className="fd-btn primary" onClick={() => setMk({ name: '', aud: 'regulars', ch: 'text', msg: "Hi {first}! Valentine's heart cakes are back at Frenchy's. Order by Feb 10 for pickup on the 13th or 14th: frenchycakes.com", when: 'now' })}>New campaign</button></div>
+      <div className="fd-tiles">
+        {[['#2E7D4F', 'Orders from campaigns', 16, 'Since October'], ['#4F1427', 'Sales from campaigns', 2755, 'Since October'], ['#B32359', 'Open rate', 71, 'Of everyone who got one'], ['#B7791F', 'Unsubscribed', 1, 'Of 58 people']].map(([c, t, v, s]) => (
+          <div className="fd-tile" key={t}><span className="fd-dot" style={{ color: '#4A1F2E' }}><i style={{ background: c }} />{t}</span><span className="fd-serif" style={{ fontSize: 32, lineHeight: 1.2 }}><Num v={v} f={t.startsWith('Sales') ? money : t === 'Open rate' ? (n) => Math.round(n) + '%' : (n) => Math.round(n)} /></span><small>{s}</small></div>
+        ))}
+      </div>
+      <div className="fd-camps">
+        {cs.map((c) => (
+          <article key={c.id} className="fd-box fd-camp">
+            <header><span className={'fd-cst ' + c.st.toLowerCase()}>{c.st}</span><small>{c.ch} · {c.aud}</small></header>
+            <h3 className="fd-serif">{c.name}</h3>
+            <p className="fd-note" style={{ margin: 0 }}>{c.when}</p>
+            {c.sent > 0 ? <div className="fd-cstats"><span><b>{c.sent}</b>sent</span><span><b>{Math.round((c.open / c.sent) * 100)}%</b>{c.ch === 'Text' ? 'delivered' : 'opened'}</span><span><b>{c.orders}</b>orders</span><span><b>{money(c.rev)}</b>sales</span></div>
+              : <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>{c.st === 'Draft' && <button type="button" className="fd-btn sm primary" onClick={() => setMk({ name: c.name, aud: 'all', ch: 'both', msg: "Hi {first}! Heart cakes are back for Valentine's Day. Order yours: frenchycakes.com", when: 'later', id: c.id })}>Finish and send</button>}{c.st === 'Scheduled' && <button type="button" className="fd-btn sm" onClick={() => { setCs(cs.map((x) => (x.id === c.id ? { ...x, st: 'Draft', when: 'Not scheduled' } : x))); setToast('Unscheduled. Saved as a draft.'); }}>Unschedule</button>}</div>}
+          </article>
+        ))}
+      </div>
+      {mk && <CampaignModal c={mk} onClose={() => setMk(null)} onSend={(c) => { const a = AUD.find((x) => x[0] === c.aud); const row = { id: c.id || Date.now(), name: c.name || 'New campaign', ch: c.ch === 'both' ? 'Email and text' : c.ch === 'text' ? 'Text' : 'Email', aud: a[1], st: c.when === 'now' ? 'Sent' : 'Scheduled', when: c.when === 'now' ? `Dec ${TODAY.d}` : 'Sat, Dec 12, 10am', sent: c.when === 'now' ? a[2] : 0, open: 0, orders: 0, rev: 0 }; setCs(c.id ? cs.map((x) => (x.id === c.id ? row : x)) : [row, ...cs]); setMk(null); setToast(c.when === 'now' ? `Sent to ${a[2]} people.` : 'Scheduled for Saturday at 10am.'); }} />}
+    </div>
+  );
+}
+
+function CampaignModal({ c: c0, onClose, onSend }) {
+  const [out, close] = useExit(onClose);
+  const [c, setC] = useState(c0);
+  const a = AUD.find((x) => x[0] === c.aud);
+  const preview = c.msg.replace('{first}', 'Sumbo');
+  return (
+    <div className={'fd-overlay center' + (out ? ' out' : '')} onClick={close}>
+      <div className="fd-modal wide" role="dialog" aria-modal="true" aria-label="New campaign" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="fd-round sm" aria-label="Close" style={{ float: 'right' }} onClick={close}>×</button>
+        <h2 className="fd-serif" style={{ margin: 0, fontSize: 30 }}>{c.id ? c.name : 'New campaign'}</h2>
+        <div className="fd-cmk">
+          <div>
+            <label className="fd-lab">Name<input className="fd-in" value={c.name} placeholder="Valentine's heart cakes" onChange={(e) => setC({ ...c, name: e.target.value })} /></label>
+            <p className="fd-lab">Who gets it</p>
+            <div className="fd-pchips">{AUD.map(([k, l, n]) => <button key={k} type="button" aria-pressed={c.aud === k} onClick={() => setC({ ...c, aud: k })}>{l} <small>{n}</small></button>)}</div>
+            <p className="fd-lab">Send by</p>
+            <div className="fd-seg">{[['text', 'Text'], ['email', 'Email'], ['both', 'Both']].map(([k, l]) => <button key={k} type="button" aria-pressed={c.ch === k} onClick={() => setC({ ...c, ch: k })}>{l}</button>)}</div>
+            <label className="fd-lab">Message<textarea className="fd-in" rows={5} value={c.msg} onChange={(e) => setC({ ...c, msg: e.target.value })} /></label>
+            <p className="fd-note" style={{ margin: '4px 0 0' }}>{'{first}'} fills in each first name. {c.msg.length} characters{c.ch !== 'email' && c.msg.length > 160 ? ', sends as 2 texts' : ''}. Texts include "Reply STOP to opt out".</p>
+            <p className="fd-lab">When</p>
+            <div className="fd-seg">{[['now', 'Send now'], ['later', 'Saturday 10am']].map(([k, l]) => <button key={k} type="button" aria-pressed={c.when === k} onClick={() => setC({ ...c, when: k })}>{l}</button>)}</div>
+          </div>
+          <div className="fd-phone" aria-label="Preview">
+            <span className="notch" />
+            <p className="from">Frenchy's Cake Designs</p>
+            <div className="bub">{preview}<br /><small>Reply STOP to opt out</small></div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 10, marginTop: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+          <BusyButton className="fd-btn primary" onClick={() => onSend(c)}>{c.when === 'now' ? `Send to ${a[2]} people` : 'Schedule'}</BusyButton>
+          <button type="button" className="fd-btn" onClick={close}>Save as draft</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Google({ setToast }) {
+  const [chk, setChk] = useState({ hours: true, photos: true, site: true, xmas: false, products: false, posts: false });
+  const ITEMS = [['hours', 'Opening hours', 'Mon to Sat, 10am to 5pm'], ['photos', '42 photos', 'Add a new cake photo every week'], ['site', 'Website and order link', 'frenchycakes.com'], ['xmas', 'Christmas hours', 'Dec 24 until 2pm, closed Dec 25'], ['products', 'Products', 'Show pies, tasting box and sugar flowers on Google'], ['posts', 'Weekly post', 'Keeps your profile active']];
+  const done = Object.values(chk).filter(Boolean).length;
+  const [post, setPost] = useState('Christmas fruit cakes and sweet potato pies are ready for preorder. Pickup Dec 22 to 24 at 1333 Remsen Ave.');
+  const TERMS = [['custom cakes brooklyn', 4, 2], ['cake shop east flatbush', 1, 0], ['wedding cakes brooklyn', 7, 3], ['sugar flower cake nyc', 11, -1], ['birthday cake near me', 3, 1], ['caribbean black cake brooklyn', 2, 4]];
+  return (
+    <div className="fd-fade">
+      <div className="fd-head"><div><h1 className="fd-h1">Google and search</h1><p className="fd-sub">How people find you on Google Maps and Search, and what to fix next.</p></div><span className="fd-stripe"><i />Google profile verified <small>Demo data</small></span></div>
+      <div className="fd-split" style={{ marginTop: 20, alignItems: 'start' }}>
+        <section className="fd-box">
+          <div style={{ display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Ring pct={done / ITEMS.length} size={120} stroke={12}><span className="fd-serif" style={{ fontSize: 30 }}>{Math.round((done / ITEMS.length) * 100)}%</span></Ring>
+            <div style={{ flex: 1, minWidth: 200 }}><h2 className="fd-serif" style={{ margin: 0, fontSize: 26 }}>Profile strength</h2><p className="fd-note" style={{ margin: '4px 0 0' }}>Complete profiles show up more on Maps. {ITEMS.length - done} things left.</p></div>
+          </div>
+          {ITEMS.map(([k, t, s]) => (
+            <div className="fd-row" key={k}>
+              <span style={{ display: 'flex', gap: 12, alignItems: 'center' }}><span className={'fd-tick' + (chk[k] ? ' on' : '')} aria-hidden="true">{chk[k] ? '✓' : ''}</span><span><b>{t}</b><small>{s}</small></span></span>
+              {!chk[k] && <BusyButton className="fd-btn sm primary" onClick={() => { setChk({ ...chk, [k]: true }); setToast(`${t} updated on Google.`); }}>Fix it</BusyButton>}
+            </div>
+          ))}
+        </section>
+        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Where you rank <small>Last 28 days</small></h2>
+            {TERMS.map(([t, r, d]) => <div className="fd-row" key={t}><span><b>{t}</b></span><span style={{ display: 'flex', gap: 12, alignItems: 'center' }}><span className="fd-rank">#{r}</span><small style={{ color: d > 0 ? '#2E7D4F' : d < 0 ? '#B32359' : '#8A4459', fontWeight: 700, minWidth: 30 }}>{d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '–'}</small></span></div>)}
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Post to Google</h2>
+            <textarea className="fd-in" rows={3} value={post} onChange={(e) => setPost(e.target.value)} />
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><BusyButton className="fd-btn primary sm" onClick={() => { setChk({ ...chk, posts: true }); setToast('Posted to your Google profile.'); }}>Post</BusyButton><button type="button" className="fd-btn sm" onClick={() => setToast('Pick a photo from Cake photos during setup.')}>Add a photo</button></div>
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Website health</h2>
+            <div className="fd-kv"><span>Speed on phones</span><b>96 out of 100</b></div>
+            <div className="fd-kv"><span>Pages on Google</span><b>6 of 6</b></div>
+            <div className="fd-kv"><span>Visits this month</span><b>1,284, up 18%</b></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ======================================================================
+   SETTINGS
+   ====================================================================== */
+const INTEG = [
+  ['stripe', 'Stripe', 'Card payments, deposits and payouts', true],
+  ['google', 'Google Business', 'Reviews, hours and posts', true],
+  ['ig', 'Instagram', 'DMs in your Inbox, post new cakes', false],
+  ['uber', 'Uber Direct', 'Book a driver for deliveries', false],
+  ['qb', 'QuickBooks', 'Send sales and fees to your books', false],
+  ['square', 'Square', 'Bring over past customers and items', false],
+  ['gcal', 'Google Calendar', 'Pickups and deliveries on your phone calendar', false],
+  ['resend', 'Email sending', 'Emails go out from orders@frenchycakes.com', false]
+];
+
+export function Settings({ setToast, auto, setAuto }) {
+  const [team, setTeam] = useState([['Frenchy', 'Owner', 'Everything'], ['Nadine', 'Baker', 'Kitchen, orders, register'], ['Marcus', 'Delivery', 'Deliveries for the day']]);
+  const [inv, setInv] = useState('');
+  const [con, setCon] = useState(Object.fromEntries(INTEG.map((i) => [i[0], i[3] ? 'on' : 'off'])));
+  const [modal, setModal] = useState(null);
+  const [notif, setNotif] = useState({ req: true, pay: true, sum: true, low: false });
+  return (
+    <div className="fd-fade">
+      <div className="fd-head"><div><h1 className="fd-h1">Settings</h1><p className="fd-sub">Your shop, your team, and the apps it talks to.</p></div></div>
+      <div className="fd-split" style={{ marginTop: 20, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gap: 16 }}>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Connected apps</h2>
+            <div className="fd-integ">
+              {INTEG.map(([k, n, d]) => (
+                <div key={k} className="fd-ig">
+                  <span className="lg">{n[0]}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}><b>{n}</b><small>{d}</small></span>
+                  {con[k] === 'on' ? <span className="fd-dot" style={{ color: '#2E7D4F' }}><i style={{ background: '#2E7D4F' }} />Connected</span> : con[k] === 'req' ? <span className="fd-dot" style={{ color: '#B7791F' }}><i style={{ background: '#B7791F' }} />Setting up</span> : <button type="button" className="fd-btn sm" onClick={() => setModal([k, n, d])}>Connect</button>}
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Team</h2>
+            {team.map(([n, r, a], i) => (
+              <div className="fd-row" key={n + i}><span style={{ display: 'flex', gap: 10, alignItems: 'center' }}><span className="fd-av">{initials(n)}</span><span><b>{n}</b><small>{r}. Sees: {a}</small></span></span>{i > 0 && <button type="button" className="fd-linkbtn" onClick={() => { setTeam(team.filter((_, j) => j !== i)); setToast(`${n} removed.`); }}>Remove</button>}</div>
+            ))}
+            <form style={{ display: 'flex', gap: 8, marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); if (!/.+@.+\..+/.test(inv)) return; setTeam([...team, [inv.split('@')[0], 'Invited', 'Kitchen and register']]); setInv(''); setToast('Invite sent.'); }}>
+              <input className="fd-in" placeholder="Email to invite a helper" value={inv} onChange={(e) => setInv(e.target.value)} />
+              <button type="submit" className="fd-btn primary">Invite</button>
+            </form>
+          </section>
+        </div>
+        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Text me when</h2>
+            {[['req', 'A new cake request comes in'], ['pay', 'A deposit or payment lands'], ['sum', 'Tomorrow\'s list, every night at 8pm'], ['low', 'Something in the shop runs low']].map(([k, l]) => <div className="fd-row" key={k}><span><b>{l}</b></span><Switch on={notif[k]} label={l} onClick={() => setNotif({ ...notif, [k]: !notif[k] })} /></div>)}
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Automatic messages</h2>
+            <p className="fd-note" style={{ marginTop: 0 }}>{Object.values(auto).filter(Boolean).length} of {Object.keys(auto).length} on. Change them from This week.</p>
+          </section>
+          <section className="fd-box">
+            <h2 className="fd-serif fd-h2">Your data</h2>
+            <div className="fd-row"><span><b>Orders and customers</b><small>Download everything as a spreadsheet, any time.</small></span><button type="button" className="fd-btn sm" onClick={() => setToast('Use Download sheet in All orders for now. Full export comes with setup.')}>Export</button></div>
+            <div className="fd-row"><span><b>Help</b><small>Questions or changes? Text your web team.</small></span><a className="fd-btn sm" href="sms:15102299053">Text us</a></div>
+          </section>
+        </div>
+      </div>
+      {modal && <ConnectModal it={modal} onClose={() => setModal(null)} onReq={() => { setCon({ ...con, [modal[0]]: 'req' }); setModal(null); setToast(`${modal[1]} setup requested. We'll finish it with you.`); }} />}
+    </div>
+  );
+}
+
+function ConnectModal({ it, onClose, onReq }) {
+  const [out, close] = useExit(onClose);
+  const what = { ig: ['Read and answer DMs from the Inbox', 'Match DMs to orders by name and phone', 'Post a finished cake in two taps'], uber: ['Get a delivery quote when you send a cake quote', 'Book a driver from the order', 'Customer gets live tracking by text'], qb: ['Daily sales, deposits and refunds go to QuickBooks', 'Card fees recorded on their own', 'No more copying numbers'], square: ['Bring over customers and past orders', 'Copy your item list and prices', 'Keep using your Square reader if you like'], gcal: ['Every pickup and delivery on your phone calendar', 'Changes update by themselves', 'Share with your team'], resend: ['Emails go out from your own address', 'Replies land in your inbox and here', 'Delivered and opened status on every email'] }[it[0]] || ['Connects in a few minutes', 'Nothing changes for your customers', 'Turn it off any time'];
+  return (
+    <div className={'fd-overlay center' + (out ? ' out' : '')} onClick={close}>
+      <div className="fd-modal" role="dialog" aria-modal="true" aria-label={`Connect ${it[1]}`} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="fd-round sm" aria-label="Close" style={{ float: 'right' }} onClick={close}>×</button>
+        <span className="fd-ig" style={{ border: 0, padding: 0 }}><span className="lg big">{it[1][0]}</span></span>
+        <h2 className="fd-serif" style={{ margin: '12px 0 0', fontSize: 30 }}>Connect {it[1]}</h2>
+        <p className="fd-note" style={{ marginTop: 4 }}>{it[2]}.</p>
+        <ul className="fd-what">{what.map((w) => <li key={w}>{w}</li>)}</ul>
+        <p className="fd-note">This one needs your login, so we connect it with you on a short call. It takes about 10 minutes.</p>
+        <div style={{ display: 'flex', gap: 10, marginTop: 12 }}><BusyButton className="fd-btn primary" onClick={onReq}>Set it up with us</BusyButton><button type="button" className="fd-btn" onClick={close}>Not now</button></div>
+      </div>
+    </div>
+  );
+}
