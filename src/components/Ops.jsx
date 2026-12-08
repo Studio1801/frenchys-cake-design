@@ -1,14 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { KEYS, read, write } from '../store.js';
 import { money, cents, first, initials, ST, Dot, Ring, Num, BusyButton, shortDate, MONTHS, DOW, TODAY, isPast, sortKey, deposit, mdLabel, addDays, sameDay, Switch, useExit } from './Dashboard.jsx';
 
 /* ======================================================================
    INBOX: email, texts and Instagram in one place, per order
    ====================================================================== */
-const CH = { email: ['Email', '#9E1F4E'], text: ['Text', '#2E7D4F'], ig: ['Instagram', '#B7791F'] };
+const CH = { email: ['Email', '#9E1F4E'], text: ['Text', '#2E7D4F'], ig: ['Instagram', '#B7791F'], chat: ['Website chat', '#1D6E7A'] };
 const QUICK = ['Yes, I can do that!', 'Sending your quote now.', 'Can you send a photo of what you have in mind?', 'Your cake is ready for pickup.', 'Thank you so much!'];
 
-export function Inbox({ orders, update, setOpen, setComposeFor, setToast }) {
-  const threads = orders.filter((o) => (o.mail || []).length).map((o) => {
+export function Inbox({ orders, update: updOrder, setOpen, setComposeFor, setToast, chats = [], setChats, setShowNew }) {
+  const chatOs = chats.map((c) => ({ id: 'c:' + c.id, sid: c.id, chat: true, name: c.name || 'Website visitor', item: 'Website chat', phone: c.contact || '', mail: c.msgs, status: 'request', m: 12, d: 7 }));
+  const all = [...orders, ...chatOs];
+  const update = (id, fn) => { if (String(id).startsWith('c:')) { const sid = id.slice(2); setChats((cs) => cs.map((c) => (c.id === sid ? { ...c, msgs: (typeof fn === 'function' ? fn({ mail: c.msgs }) : fn).mail || c.msgs } : c))); } else updOrder(id, fn); };
+  const threads = all.filter((o) => (o.mail || []).length).map((o) => {
     const last = o.mail[o.mail.length - 1];
     return { o, last, ts: Math.max(...o.mail.map((m) => m.ts || 0)), unread: o.mail.filter((m) => m.dir === 'in' && m.unread).length };
   }).sort((a, b) => b.ts - a.ts);
@@ -16,7 +20,7 @@ export function Inbox({ orders, update, setOpen, setComposeFor, setToast }) {
   const [q, setQ] = useState('');
   const list = threads.filter((t) => (ch === 'all' || (ch === 'unread' ? t.unread : t.o.mail.some((m) => (m.ch || 'email') === ch))) && (t.o.name + t.o.item).toLowerCase().includes(q.toLowerCase()));
   const [sel, setSel] = useState(() => (threads[0] ? threads[0].o.id : null));
-  const cur = orders.find((o) => o.id === sel);
+  const cur = all.find((o) => o.id === sel);
   const lastIn = cur ? [...cur.mail].reverse().find((m) => m.dir === 'in') : null;
   const [rch, setRch] = useState('text');
   const [body, setBody] = useState('');
@@ -26,6 +30,11 @@ export function Inbox({ orders, update, setOpen, setComposeFor, setToast }) {
   const send = () => {
     if (!body.trim() || !cur) return;
     const ts = Date.now();
+    if (cur.chat) {
+      update(cur.id, (x) => ({ mail: [...x.mail, { id: 'i' + ts, ts, ch: 'chat', dir: 'out', at: 'Just now', st: 'Delivered', body: body.trim() }] }));
+      write(KEYS.chatOut, [...(read(KEYS.chatOut, []) || []), { sid: cur.sid, body: body.trim(), ts }]);
+      setBody(''); return;
+    }
     update(cur.id, (x) => ({ mail: [...x.mail, { id: 'i' + ts, ts, ch: rch, dir: 'out', at: 'Just now', st: 'Delivered', subj: rch === 'email' ? `Re: your cake for ${shortDate(x)}` : '', body: body.trim() }] }));
     setBody('');
     if (rch !== 'email') setTimeout(() => update(cur.id, (x) => ({ mail: [...x.mail, { id: 'r' + Date.now(), ts: Date.now(), ch: rch, dir: 'in', at: 'Just now', st: 'New', unread: sel !== cur.id, body: rch === 'ig' ? 'Amazing, thank you!! 🎂' : 'Perfect, thank you Frenchy!' }] })), 4200);
@@ -33,12 +42,12 @@ export function Inbox({ orders, update, setOpen, setComposeFor, setToast }) {
   return (
     <div className="fd-fade">
       <div className="fd-head">
-        <div><h1 className="fd-h1">Inbox</h1><p className="fd-sub">Every email, text and Instagram message, filed under the order it belongs to.</p></div>
+        <div><h1 className="fd-h1">Inbox</h1><p className="fd-sub">Website chat, email, texts and Instagram, filed under the order they belong to.</p></div>
         <input className="fd-search" placeholder="Search messages" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search messages" />
       </div>
       <div className="fd-inbox">
         <aside className="fd-ilist">
-          <div className="fd-seg" style={{ margin: '0 0 10px' }}>{[['all', 'All'], ['unread', 'Unread'], ['text', 'Text'], ['ig', 'Instagram'], ['email', 'Email']].map(([k, l]) => <button key={k} type="button" aria-pressed={ch === k} onClick={() => setCh(k)}>{l}</button>)}</div>
+          <div className="fd-seg" style={{ margin: '0 0 10px' }}>{[['all', 'All'], ['unread', 'Unread'], ['chat', 'Chat'], ['text', 'Text'], ['ig', 'Instagram'], ['email', 'Email']].map(([k, l]) => <button key={k} type="button" aria-pressed={ch === k} onClick={() => setCh(k)}>{l}</button>)}</div>
           {list.length === 0 && <p className="fd-note">Nothing here.</p>}
           {list.map(({ o, last, unread }) => (
             <button key={o.id} type="button" className={'fd-ithread' + (sel === o.id ? ' on' : '')} onClick={() => setSel(o.id)}>
@@ -52,8 +61,8 @@ export function Inbox({ orders, update, setOpen, setComposeFor, setToast }) {
           {cur ? (
             <>
               <header className="fd-ihead">
-                <span style={{ minWidth: 0 }}><b>{cur.name}</b><small>{cur.item.split(',')[0]} · {shortDate(cur)} · <Dot status={cur.status} /></small></span>
-                <span style={{ display: 'flex', gap: 8 }}><button type="button" className="fd-btn sm" onClick={() => setOpen(cur.id)}>Open order</button><a className="fd-btn sm" href={`tel:${cur.phone.replace(/[^\d]/g, '')}`}>Call</a></span>
+                <span style={{ minWidth: 0 }}><b>{cur.name}</b>{cur.chat ? <small>Website chat{cur.phone ? ` · ${cur.phone}` : ''}</small> : <small>{cur.item.split(',')[0]} · {shortDate(cur)} · <Dot status={cur.status} /></small>}</span>
+                <span style={{ display: 'flex', gap: 8 }}>{cur.chat ? <button type="button" className="fd-btn sm primary" onClick={() => setShowNew(true)}>Make it an order</button> : <button type="button" className="fd-btn sm" onClick={() => setOpen(cur.id)}>Open order</button>}{cur.phone && /\d{7}/.test(cur.phone.replace(/\D/g, '')) && <a className="fd-btn sm" href={`tel:${cur.phone.replace(/[^\d]/g, '')}`}>Call</a>}</span>
               </header>
               <div className="fd-ibody">
                 {cur.mail.map((m) => (
@@ -69,8 +78,8 @@ export function Inbox({ orders, update, setOpen, setComposeFor, setToast }) {
               <div className="fd-ireply">
                 <div className="fd-pchips" style={{ marginBottom: 8 }}>{QUICK.map((t) => <button key={t} type="button" onClick={() => setBody(t)}>{t}</button>)}</div>
                 <div className="fd-icompose">
-                  <select className="fd-chsel" value={rch} onChange={(e) => setRch(e.target.value)} aria-label="Send as">{Object.entries(CH).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
-                  <textarea rows={2} value={body} placeholder={`Reply to ${first(cur.name)} by ${CH[rch][0].toLowerCase()}`} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
+                  {cur.chat ? <span className="fd-chsel" style={{ color: '#1D6E7A', fontWeight: 700 }}>Chat</span> : <select className="fd-chsel" value={rch} onChange={(e) => setRch(e.target.value)} aria-label="Send as">{Object.entries(CH).filter(([k]) => k !== 'chat').map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>}
+                  <textarea rows={2} value={body} placeholder={cur.chat ? `Reply to ${first(cur.name)} in the website chat` : `Reply to ${first(cur.name)} by ${CH[rch][0].toLowerCase()}`} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); }} />
                   <button type="button" className="fd-btn primary" onClick={send} disabled={!body.trim()} style={{ opacity: body.trim() ? 1 : 0.5 }}>Send</button>
                 </div>
                 <p className="fd-note" style={{ margin: '6px 0 0' }}>⌘ Enter to send. <button type="button" className="fd-linkbtn" style={{ fontSize: 13 }} onClick={() => { setOpen(cur.id); setComposeFor({ id: cur.id, k: 'ask' }); }}>Use an email template</button>. Texts go out from the shop number. Instagram replies sync once your account is connected in Settings.</p>

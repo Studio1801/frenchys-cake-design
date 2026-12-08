@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { push } from '../store.js';
+import { push, read, write, subscribe, KEYS } from '../store.js';
 
 const price = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -224,4 +224,113 @@ export function watchReveal() {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
   els.forEach((e) => io.observe(e));
   return () => io.disconnect();
+}
+
+/* Website chat: messages go to the Inbox in the owner dashboard, replies come back here. */
+const LOCAL = 'frenchy-chat-local';
+const QUICK = [
+  ['Get a quote', 'quote'],
+  ['Pickup hours', 'hours'],
+  ['Do you deliver?', 'deliver'],
+  ['Allergies', 'allergy']
+];
+const nowT = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+export function ChatWidget({ site }) {
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(LOCAL) || 'null'); } catch (e) { return null; } })();
+  const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [sid] = useState(() => saved?.sid || 'v' + Date.now().toString(36));
+  const [who, setWho] = useState(saved?.who || { name: '', contact: '' });
+  const [msgs, setMsgs] = useState(saved?.msgs || []);
+  const [text, setText] = useState('');
+  const [typing, setTyping] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [askWho, setAskWho] = useState(false);
+  const pending = React.useRef(null);
+  const end = React.useRef(null);
+  useEffect(() => { try { localStorage.setItem(LOCAL, JSON.stringify({ sid, who, msgs })); } catch (e) { /* ignore */ } }, [who, msgs]);
+  useEffect(() => { end.current && end.current.scrollIntoView({ block: 'end' }); }, [msgs.length, open, typing, askWho]);
+  useEffect(() => {
+    const pull = () => {
+      const out = read(KEYS.chatOut, []) || [];
+      const mine = out.filter((r) => r.sid === sid);
+      if (!mine.length) return;
+      write(KEYS.chatOut, out.filter((r) => r.sid !== sid));
+      setTyping(true);
+      setTimeout(() => {
+        setTyping(false);
+        setMsgs((m) => [...m, ...mine.map((r) => ({ from: 'shop', body: r.body, at: nowT() }))]);
+        setUnread((u) => (open ? 0 : u + mine.length));
+      }, 700);
+    };
+    pull();
+    return subscribe((k) => { if (!k || k === KEYS.chatOut) pull(); });
+  }, [open]);
+  const close = () => { setLeaving(true); setTimeout(() => { setOpen(false); setLeaving(false); }, 200); };
+  const auto = (q) => {
+    const a = {
+      hours: `We're open ${site.hours} at ${site.address}. Custom cake pickups are by appointment in that window.`,
+      deliver: 'Yes, across New York City, with setup at your venue. The delivery fee depends on the borough and shows when you send your cake request.',
+      allergy: "We offer gluten-free, dairy-free, vegan, nut-free, halal and sugar-free cakes. Our kitchen does handle nuts, dairy, eggs and gluten, so tell us about severe allergies and Frenchy will talk it through.",
+      quote: "The quickest way is the cake builder. Pick a design or build one from scratch, and Frenchy texts a quote within a few hours."
+    }[q];
+    setMsgs((m) => [...m, { from: 'me', body: QUICK.find((x) => x[1] === q)[0], at: nowT() }]);
+    setTyping(true);
+    setTimeout(() => { setTyping(false); setMsgs((m) => [...m, { from: 'bot', body: a, at: nowT(), link: q === 'quote' }]); }, 650);
+  };
+  const deliver = (body, w) => { push({ type: 'chat', sid, name: w.name.trim(), contact: w.contact.trim(), body }); setMsgs((m) => [...m, { from: 'note', body: `Sent to Frenchy. He'll reply right here${w.contact ? ` and by text or email at ${w.contact}` : ''}.` }]); };
+  const send = () => {
+    const b = text.trim(); if (!b) return;
+    setMsgs((m) => [...m, { from: 'me', body: b, at: nowT() }]); setText('');
+    if (!who.name.trim()) { pending.current = b; setAskWho(true); return; }
+    deliver(b, who);
+  };
+  const saveWho = () => { if (!who.name.trim()) return; setAskWho(false); if (pending.current) { deliver(pending.current, who); pending.current = null; } };
+  return (
+    <>
+      {open && (
+        <div className={'sx-chat' + (leaving ? ' out' : '')} role="dialog" aria-label="Chat with Frenchy's">
+          <header>
+            <span className="sx-chav">F</span>
+            <span style={{ flex: 1 }}><b>Frenchy's Cake Designs</b><small><i />Usually replies within an hour</small></span>
+            <button type="button" className="sx-x" aria-label="Close chat" onClick={close}>×</button>
+          </header>
+          <div className="sx-chbody">
+            <div className="sx-cm shop"><p>Hi! I'm Frenchy. Ask me anything about cakes, dates or pickup, and I'll get back to you here.</p></div>
+            {msgs.length === 0 && <div className="sx-chq">{QUICK.map(([l, k]) => <button key={k} type="button" onClick={() => auto(k)}>{l}</button>)}</div>}
+            {msgs.map((m, i) => m.from === 'note' ? <p key={i} className="sx-cnote">{m.body}</p> : (
+              <div key={i} className={'sx-cm ' + (m.from === 'me' ? 'me' : 'shop')}>
+                <p>{m.body}</p>
+                {m.link && <a href="#build" onClick={close}>Open the cake builder</a>}
+                {m.at && <small>{m.from === 'bot' ? 'Instant answer · ' : ''}{m.at}</small>}
+              </div>
+            ))}
+            {askWho && (
+              <div className="sx-cwho">
+                <p>So Frenchy knows who he's talking to:</p>
+                <input placeholder="Your name" value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} autoFocus />
+                <input placeholder="Mobile or email (optional)" value={who.contact} onChange={(e) => setWho({ ...who, contact: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && saveWho()} />
+                <button type="button" className="sx-cta" onClick={saveWho} disabled={!who.name.trim()}>Send</button>
+              </div>
+            )}
+            {typing && <div className="sx-cm shop sx-typing" aria-label="Typing"><span /><span /><span /></div>}
+            <div ref={end} />
+          </div>
+          {msgs.length > 0 && !askWho && <div className="sx-chq tight">{QUICK.map(([l, k]) => <button key={k} type="button" onClick={() => auto(k)}>{l}</button>)}</div>}
+          <form className="sx-chin" onSubmit={(e) => { e.preventDefault(); send(); }}>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" disabled={askWho} />
+            <button type="submit" aria-label="Send" disabled={!text.trim()}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+            </button>
+          </form>
+        </div>
+      )}
+      <button type="button" className={'sx-chbtn' + (open ? ' on' : '')} aria-label={open ? 'Close chat' : 'Chat with Frenchy'} onClick={() => { if (open) close(); else { setOpen(true); setUnread(0); } }}>
+        {open ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          : <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></svg>}
+        {!open && unread > 0 && <span>{unread}</span>}
+      </button>
+    </>
+  );
 }

@@ -191,6 +191,7 @@ export default function Dashboard() {
   const [catalog, setCatalog] = useState(() => read(KEYS.catalog) || DEFAULT_CATALOG);
   const [sales, setSales] = useState(() => saved?.sales || START_SALES);
   const [notes, setNotes] = useState(() => saved?.notes || START_NOTES);
+  const [chats, setChats] = useState(() => saved?.chats || []);
   const [showNew, setShowNew] = useState(false);
   const [showAuto, setShowAuto] = useState(false);
   const [showBell, setShowBell] = useState(false);
@@ -203,7 +204,7 @@ export default function Dashboard() {
   const [taking, setTaking] = useState(() => (read(KEYS.menu) || {}).taking !== false);
   const [paused, setPaused] = useState(() => saved?.paused || { Mango: true, 'Eggnog mousse': true });
 
-  useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify({ orders, auto, paused, holiday, sales, notes })); } catch (e) { /* storage off */ } }, [orders, auto, paused, holiday, sales, notes]);
+  useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify({ orders, auto, paused, holiday, sales, notes, chats })); } catch (e) { /* storage off */ } }, [orders, auto, paused, holiday, sales, notes, chats]);
   useEffect(() => { write(KEYS.catalog, catalog); }, [catalog]);
   useEffect(() => { write(KEYS.holiday, holiday); }, [holiday]);
   useEffect(() => { write(KEYS.menu, { paused, taking }); }, [paused, taking]);
@@ -230,6 +231,11 @@ export default function Dashboard() {
           setCatalog((c) => c.map((it) => { const l = x.items.find(([n]) => n === it.n); return l ? { ...it, stock: Math.max(0, it.stock - l[1]) } : it; }));
           note(`${x.name} ordered from the shop, ${cents(x.total)}`, 'pickups', id);
           setToast({ msg: `Shop order from ${first(x.name)}, ${cents(x.total)}${x.paid ? ', paid' : ''}.`, act: ['Open', () => setOpen(id)] });
+        } else if (x.type === 'chat') {
+          const msg = { id: x.uid, ts: x.at, ch: 'chat', dir: 'in', unread: true, at: new Date(x.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase(), st: 'New', body: x.body };
+          setChats((cs) => (cs.some((c) => c.id === x.sid) ? cs.map((c) => (c.id === x.sid ? { ...c, name: x.name || c.name, contact: x.contact || c.contact, msgs: [...c.msgs, msg] } : c)) : [...cs, { id: x.sid, name: x.name, contact: x.contact, msgs: [msg] }]));
+          note(`${x.name || 'Someone'} sent a chat from the website`, 'inbox');
+          setToast({ msg: `${first(x.name || 'Visitor')} on the website: "${x.body.slice(0, 48)}${x.body.length > 48 ? '...' : ''}"`, act: ['Reply', () => go('inbox')] });
         } else if (x.type === 'holiday') {
           setHoliday((h) => ({ ...h, orders: [{ id: 'h' + Date.now(), name: x.name, phone: x.phone, day: x.day, items: x.items, paid: false, picked: false, fresh: true }, ...h.orders] }));
           note(`Christmas preorder from ${x.name}`, 'holiday');
@@ -290,11 +296,11 @@ export default function Dashboard() {
   };
   const soon = () => setToast('That part is next on the build list.');
   const requests = orders.filter((o) => o.status === 'request');
-  const unread = orders.reduce((a, o) => a + (o.mail || []).filter((m) => m.dir === 'in' && m.unread).length, 0);
+  const unread = orders.reduce((a, o) => a + (o.mail || []).filter((m) => m.dir === 'in' && m.unread).length, 0) + chats.reduce((a, c) => a + c.msgs.filter((m) => m.dir === 'in' && m.unread).length, 0);
   const bellCount = notes.filter((n) => n.unread).length;
   const current = open ? orders.find((o) => o.id === open) : null;
   const addOrder = (o) => { const id = Date.now(); setOrders((all) => [...all, { id, mail: [], log: [[`Added by hand (${o.via})`, `Dec ${TODAY.d}`]], ...o }]); setToast(`${first(o.name)}'s order is in.`); setOpen(id); };
-  const ctx = { orders, update, advance, setOpen, setToast, soon, go, paused, setPaused, mail, auto, setAuto, setShowAuto, composeFor, setComposeFor, setShowNew, holiday, setHoliday, catalog, setCatalog, sales, setSales, flash, taking, setTaking };
+  const ctx = { orders, update, advance, setOpen, setToast, soon, go, paused, setPaused, mail, auto, setAuto, setShowAuto, composeFor, setComposeFor, setShowNew, holiday, setHoliday, catalog, setCatalog, sales, setSales, flash, taking, setTaking, chats, setChats };
   const group = groupOf(tab);
   const parts = (NAV.find((n) => n[0] === group) || [])[2];
 
@@ -382,7 +388,7 @@ export default function Dashboard() {
         </div>
         <footer className="fd-foot">
           <span>Sample orders for this demo, not real customers. Your changes are saved in this browser. Press <kbd>⌘K</kbd> to search, <kbd>N</kbd> for a new order.</span>
-          <button type="button" className="fd-linkbtn" onClick={() => { try { localStorage.removeItem(STORE); Object.values(KEYS).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ } setOrders(seed()); setHoliday(HOLIDAY_START); setCatalog(DEFAULT_CATALOG); setSales(START_SALES); setNotes(START_NOTES); setToast('Demo reset.'); }}>Reset demo</button>
+          <button type="button" className="fd-linkbtn" onClick={() => { try { localStorage.removeItem(STORE); Object.values(KEYS).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ } setOrders(seed()); setHoliday(HOLIDAY_START); setCatalog(DEFAULT_CATALOG); setSales(START_SALES); setNotes(START_NOTES); setChats([]); setToast('Demo reset.'); }}>Reset demo</button>
         </footer>
       </main>
 

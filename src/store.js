@@ -7,7 +7,8 @@ export const KEYS = {
   site: 'frenchy-site', // homepage content published from the Website tab
   menu: 'frenchy-menu', // paused flavors and fillings, taking orders on or off
   catalog: 'frenchy-catalog', // shop items, shared by the register and the online shop
-  holiday: 'frenchy-holiday' // holiday menu, shared with the site
+  holiday: 'frenchy-holiday', // holiday menu, shared with the site
+  chatOut: 'frenchy-chat-out' // replies from the Inbox to website chat visitors
 };
 
 export function read(key, fallback = null) {
