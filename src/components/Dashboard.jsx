@@ -358,7 +358,7 @@ export default function Dashboard() {
                 <circle cx="31.5" cy="15.2" r="1.5" fill="#B32359" /><circle cx="13" cy="16.6" r="1.2" fill="#7A5CC2" /><circle cx="27" cy="29.5" r="1.1" fill="#7A5CC2" />
               </svg>
               <span className="fd-brandtext">
-                <span className="fd-wordline"><span className="fd-word">Frenchy<span className="fd-apos">’</span>s</span></span>
+                <span className="fd-wordline"><span className="fd-word">FRENCHY<span className="fd-apos">’</span>S</span></span>
                 <span className="fd-status fd-desk"><i className={shopOpen ? 'on' : ''} aria-hidden="true"></i>{shopOpen ? 'Open now, closes at 5' : 'Closed, opens at 10'}<span className="fd-dot">·</span>Remsen Ave</span>
               </span>
             </a>

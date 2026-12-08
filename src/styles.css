@@ -43,8 +43,8 @@ body{margin:0}
 .fd-brand:hover .fd-slice{transform:rotate(4deg) translateY(-1px)}
 .fd-brandtext{display:flex;flex-direction:column;gap:4px}
 .fd-wordline{display:flex;align-items:center;gap:10px}
-.fd-word{font-family:'Instrument Serif',serif;font-size:31px;line-height:.9;letter-spacing:-.015em;color:#4A1F2E}
-.fd-apos{color:#B32359;margin:0 -.04em 0 -.02em}
+.fd-word{font-family:'Rubik Mono One',sans-serif;font-size:23px;line-height:1;letter-spacing:-.01em;color:#B32359;white-space:nowrap}
+.fd-apos{display:inline-block;margin:0 -.3em 0 -.28em}
 .fd-studiotag{position:relative;top:1px;font-size:9.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:#B32359;padding:4px 7px 3px 9px;border:1px solid #E7A9BC;border-radius:4px;background:rgba(255,244,246,.7)}
 .fd-status{display:flex;align-items:center;gap:6px;font-family:'Instrument Serif',serif;font-style:italic;font-size:15px;line-height:1;color:#8A4459}
 .fd-status i{width:6px;height:6px;border-radius:50%;background:#C9A6B1}
@@ -961,7 +961,7 @@ details[open] summary~*{animation:sxOpen .35s var(--ez)}
   .fd-desk{display:none!important}
   .fd-tabs{display:none}
   .fd-top{flex-wrap:nowrap;padding:12px 0;gap:10px}
-  .fd-word{font-size:25px}.fd-slice{width:38px;height:38px}.fd-brand{gap:9px}.fd-studiotag{font-size:8.5px;padding:3px 6px 2px 8px}
+  .fd-word{font-size:18px}.fd-slice{width:38px;height:38px}.fd-brand{gap:9px}.fd-studiotag{font-size:8.5px;padding:3px 6px 2px 8px}
   .fd-brandname{font-size:21px!important}
   .fd-tools{gap:8px;flex-wrap:nowrap}
   .fd-main{padding-top:20px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
