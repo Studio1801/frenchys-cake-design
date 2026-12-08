@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { push, read, write, subscribe, KEYS } from '../store.js';
+import { push, read, subscribe, KEYS } from '../store.js';
 
 const price = (n) => '$' + (Number.isInteger(n) ? n : n.toFixed(2));
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -248,15 +248,18 @@ export function ChatWidget({ site }) {
   const [unread, setUnread] = useState(0);
   const [askWho, setAskWho] = useState(false);
   const pending = React.useRef(null);
+  const seenRef = React.useRef(saved?.seen || []);
   const end = React.useRef(null);
-  useEffect(() => { try { localStorage.setItem(LOCAL, JSON.stringify({ sid, who, msgs })); } catch (e) { /* ignore */ } }, [who, msgs]);
+  useEffect(() => { try { localStorage.setItem(LOCAL, JSON.stringify({ sid, who, msgs, seen: seenRef.current })); } catch (e) { /* ignore */ } }, [who, msgs]);
   useEffect(() => { end.current && end.current.scrollIntoView({ block: 'end' }); }, [msgs.length, open, typing, askWho]);
   useEffect(() => {
     const pull = () => {
-      const out = read(KEYS.chatOut, []) || [];
-      const mine = out.filter((r) => r.sid === sid);
+      const all = [...(read(KEYS.chatOut, []) || []), ...(read(KEYS.chatIn, []) || [])];
+      const seen = seenRef.current;
+      const mine = all.filter((r, i) => r.sid === sid && !seen.includes(r.ts) && all.findIndex((y) => y.ts === r.ts && y.sid === r.sid) === i);
       if (!mine.length) return;
-      write(KEYS.chatOut, out.filter((r) => r.sid !== sid));
+      seenRef.current = [...seen, ...mine.map((r) => r.ts)];
+      try { const c = JSON.parse(localStorage.getItem(LOCAL) || '{}'); localStorage.setItem(LOCAL, JSON.stringify({ ...c, sid, seen: seenRef.current })); } catch (e) { /* ignore */ }
       setTyping(true);
       setTimeout(() => {
         setTyping(false);
@@ -265,7 +268,7 @@ export function ChatWidget({ site }) {
       }, 700);
     };
     pull();
-    return subscribe((k) => { if (!k || k === KEYS.chatOut) pull(); });
+    return subscribe((k) => { if (!k || k === KEYS.chatOut || k === KEYS.chatIn) pull(); });
   }, [open]);
   const close = () => { setLeaving(true); setTimeout(() => { setOpen(false); setLeaving(false); }, 200); };
   const auto = (q) => {

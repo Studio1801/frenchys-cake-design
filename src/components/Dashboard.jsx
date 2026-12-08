@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { OrderForm, Website } from './FormSite.jsx';
 import { Inbox, BakePlan, Board, Register, Pickups, Catalog, Payments, Reviews, Campaigns, Google, Settings } from './Ops.jsx';
-import { KEYS, read, write, drain, subscribe, DEFAULT_CATALOG } from '../store.js';
+import { KEYS, read, write, drain, subscribe, resetAll, syncLive, DEFAULT_CATALOG } from '../store.js';
 
 export const CUSTOMER_COUNT = 58;
 
@@ -108,7 +108,7 @@ const addDays = (date, n) => { const d = new Date(date); d.setDate(d.getDate() +
 const sameDay = (o, date) => o.m === date.getMonth() + 1 && o.d === date.getDate();
 const mdLabel = (date) => `${MONTHS[date.getMonth()]} ${date.getDate()}`;
 const STORE = 'frenchy-studio-v4';
-const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } };
+const load = () => read(KEYS.studio);
 const VIA = ['Site', 'Text', 'Instagram DM', 'Phone call', 'Walk-in'];
 const isPast = (o) => sortKey(o) < sortKey(TODAY);
 
@@ -204,10 +204,31 @@ export default function Dashboard() {
   const [taking, setTaking] = useState(() => (read(KEYS.menu) || {}).taking !== false);
   const [paused, setPaused] = useState(() => saved?.paused || { Mango: true, 'Eggnog mousse': true });
 
-  useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify({ orders, auto, paused, holiday, sales, notes, chats })); } catch (e) { /* storage off */ } }, [orders, auto, paused, holiday, sales, notes, chats]);
-  useEffect(() => { write(KEYS.catalog, catalog); }, [catalog]);
-  useEffect(() => { write(KEYS.holiday, holiday); }, [holiday]);
-  useEffect(() => { write(KEYS.menu, { paused, taking }); }, [paused, taking]);
+  // Save every change and share it with the site and other devices. Skip the first render so a
+  // fresh device never overwrites the shared order book with the starting sample data.
+  const booted = useRef(false);
+  useEffect(() => { if (booted.current) write(KEYS.studio, { orders, auto, paused, holiday, sales, notes, chats }); }, [orders, auto, paused, holiday, sales, notes, chats]);
+  useEffect(() => { if (booted.current) write(KEYS.catalog, catalog); }, [catalog]);
+  useEffect(() => { if (booted.current) write(KEYS.holiday, holiday); }, [holiday]);
+  useEffect(() => { if (booted.current) write(KEYS.menu, { paused, taking }); }, [paused, taking]);
+  useEffect(() => {
+    // Give the site its starting menu, shop and holiday menu if nothing was shared yet.
+    if (read(KEYS.catalog) === null) write(KEYS.catalog, catalog);
+    if (read(KEYS.holiday) === null) write(KEYS.holiday, holiday);
+    if (read(KEYS.menu) === null) write(KEYS.menu, { paused, taking });
+    booted.current = true;
+  }, []);
+  // Changes made on another device (or another tab) flow back in here.
+  useEffect(() => subscribe((k, remote) => {
+    if (!remote) return;
+    if (k === KEYS.studio) {
+      const s = read(KEYS.studio); if (!s) return;
+      if (s.orders) setOrders(s.orders); if (s.auto) setAuto(s.auto); if (s.paused) setPaused(s.paused); if (s.holiday) setHoliday(s.holiday);
+      if (s.sales) setSales(s.sales); if (s.notes) setNotes(s.notes); if (s.chats) setChats(s.chats);
+    }
+    if (k === KEYS.catalog) { const c = read(KEYS.catalog); if (c) setCatalog(c); }
+    if (k === KEYS.menu) { const m = read(KEYS.menu); if (m) setTaking(m.taking !== false); }
+  }), []);
 
   const setToast = (t) => setToastRaw(t ? (typeof t === 'string' ? { msg: t, id: Date.now() } : { ...t, id: Date.now() }) : null);
   useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToastRaw(null), toast.undo || toast.act ? 5200 : 2800); return () => clearTimeout(t); }, [toast]);
@@ -387,8 +408,8 @@ export default function Dashboard() {
           {tab === 'settings' && <Settings {...ctx} />}
         </div>
         <footer className="fd-foot">
-          <span>Sample orders for this demo, not real customers. Your changes are saved in this browser. Press <kbd>⌘K</kbd> to search, <kbd>N</kbd> for a new order.</span>
-          <button type="button" className="fd-linkbtn" onClick={() => { try { localStorage.removeItem(STORE); Object.values(KEYS).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ } setOrders(seed()); setHoliday(HOLIDAY_START); setCatalog(DEFAULT_CATALOG); setSales(START_SALES); setNotes(START_NOTES); setChats([]); setToast('Demo reset.'); }}>Reset demo</button>
+          <span>Sample orders for this demo, not real customers. {syncLive() ? 'Changes sync live between the website and every device you sign in on.' : 'Your changes are saved in this browser.'} Press <kbd>⌘K</kbd> to search, <kbd>N</kbd> for a new order.</span>
+          <button type="button" className="fd-linkbtn" onClick={() => { resetAll(); setOrders(seed()); setHoliday(HOLIDAY_START); setCatalog(DEFAULT_CATALOG); setSales(START_SALES); setNotes(START_NOTES); setChats([]); setToast('Demo reset.'); }}>Reset demo</button>
         </footer>
       </main>
 
@@ -864,10 +885,11 @@ const levelOf = (spent) => LEVELS.find((l) => spent >= l[1]);
 function Customers({ setToast, orders, setOpen }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('spent');
-  const [used, setUsed] = useState(() => { try { return JSON.parse(localStorage.getItem('frenchy-rewards') || '{}'); } catch (e) { return {}; } });
+  const [used, setUsed] = useState(() => read(KEYS.rewards, {}) || {});
+  useEffect(() => subscribe((k, remote) => { if (remote && k === KEYS.rewards) setUsed(read(KEYS.rewards, {}) || {}); }), []);
   const [prof, setProf] = useState(null);
   const [done, setDone] = useState({});
-  useEffect(() => { try { localStorage.setItem('frenchy-rewards', JSON.stringify(used)); } catch (e) { /* ignore */ } }, [used]);
+  useEffect(() => { write(KEYS.rewards, used); }, [used]);
   const people = Object.values(orders.filter((o) => !o.declined && o.email).reduce((a, o) => {
     const k = o.email; const p = PAST[k] || [0, 0];
     const c = a[k] || (a[k] = { name: o.name, email: o.email, phone: o.phone, n: p[0], spent: p[1], orders: [], last: null, via: o.via || 'Site', next: null, since: p[2] });

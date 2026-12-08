@@ -32,7 +32,7 @@ export function Inbox({ orders, update: updOrder, setOpen, setComposeFor, setToa
     const ts = Date.now();
     if (cur.chat) {
       update(cur.id, (x) => ({ mail: [...x.mail, { id: 'i' + ts, ts, ch: 'chat', dir: 'out', at: 'Just now', st: 'Delivered', body: body.trim() }] }));
-      write(KEYS.chatOut, [...(read(KEYS.chatOut, []) || []), { sid: cur.sid, body: body.trim(), ts }]);
+      write(KEYS.chatOut, [...(read(KEYS.chatOut, []) || []), { sid: cur.sid, body: body.trim(), ts }].slice(-200));
       setBody(''); return;
     }
     update(cur.id, (x) => ({ mail: [...x.mail, { id: 'i' + ts, ts, ch: rch, dir: 'out', at: 'Just now', st: 'Delivered', subj: rch === 'email' ? `Re: your cake for ${shortDate(x)}` : '', body: body.trim() }] }));
