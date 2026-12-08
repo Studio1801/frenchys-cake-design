@@ -125,7 +125,14 @@ function useHashTab() {
   const [tab, setTab] = useState(readH);
   useEffect(() => { const f = () => setTab(readH()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   useEffect(() => { const p = PAGES.find((x) => x[0] === tab); document.title = `${p ? p[1] : 'Orders'} · Frenchy's Studio`; }, [tab]);
-  const go = (t) => { if (t === tab) return; window.location.hash = t; setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const go = (t) => {
+    if (t === tab) return;
+    const page = document.querySelector('.fd-page');
+    const swap = () => { window.location.hash = t; setTab(t); window.scrollTo({ top: 0, behavior: window.scrollY > 600 ? 'auto' : 'smooth' }); };
+    if (!page || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return swap();
+    page.classList.add('leaving');
+    clearTimeout(go.t); go.t = setTimeout(swap, 150);
+  };
   return [tab, go];
 }
 
