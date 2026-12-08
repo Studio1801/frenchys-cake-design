@@ -663,42 +663,125 @@ function Requests({ orders, update, setToast, mail, setOpen, setComposeFor }) {
 }
 
 /* ---------- Calendar ---------- */
-function Calendar({ orders, setOpen }) {
+function Calendar({ orders, setOpen, holiday, setToast, setShowNew }) {
   const MS = [11, 12, 1, 2];
+  const MNAME = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const [mi, setMi] = useState(1);
+  const [sel, setSel] = useState(TODAY.d);
+  const [hide, setHide] = useState({});
+  const [blocked, setBlocked] = useState({});
   const m = MS[mi], yr = m <= 6 ? 2027 : 2026, mdays = new Date(yr, m, 0).getDate();
   const offset = new Date(yr, m - 1, 1).getDay();
   const cells = Array.from({ length: Math.ceil((offset + mdays) / 7) * 7 }, (_, i) => i - offset + 1);
-  const dec = orders.filter((o) => o.m === m && !o.declined);
-  const total = dec.filter((o) => o.status !== 'request').reduce((a, o) => a + o.total, 0);
+  const all = orders.filter((o) => o.m === m && !o.declined);
+  const shown = all.filter((o) => !hide[o.status]);
+  const total = all.filter((o) => o.status !== 'request').reduce((a, o) => a + o.total, 0);
+  const CAP = 3;
+  const isOff = (d) => new Date(yr, m - 1, d).getDay() === 0 || DAYS_OFF.includes(`${m}-${d}`) || blocked[`${m}-${d}`];
+  const isPastDay = (d) => (yr === 2026 && (m < TODAY.m || (m === TODAY.m && d < TODAY.d)));
+  const byDay = (d) => shown.filter((o) => o.d === d).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  const counts = Array.from({ length: mdays }, (_, i) => all.filter((o) => o.d === i + 1).length);
+  const busiest = counts.indexOf(Math.max(...counts)) + 1;
+  const open = Array.from({ length: mdays }, (_, i) => i + 1).filter((d) => !isOff(d) && !isPastDay(d)).reduce((a, d) => a + Math.max(0, CAP - counts[d - 1]), 0);
+  const holKeys = m === 12 ? Object.fromEntries((holiday?.days || []).map(([k]) => [Number(k.split('-')[1]), (holiday.orders || []).filter((o) => o.day === k).length])) : {};
+  const go = (n) => { setMi(n); setSel(MS[n] === TODAY.m ? TODAY.d : 1); };
+  const sd = new Date(yr, m - 1, sel);
+  const selList = all.filter((o) => o.d === sel).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  const selTotal = selList.reduce((a, o) => a + (o.total || 0), 0);
+  const selKey = `${m}-${sel}`;
+  const selOff = isOff(sel);
+
   return (
     <div className="fd-fade">
       <div className="fd-head">
         <div>
-          <h1 className="fd-h1">{['', 'January', 'February', '', '', '', '', '', '', '', 'November', 'December'][m]} {yr}</h1>
-          <p className="fd-sub">{dec.length} cake{dec.length === 1 ? '' : 's'} this month, {money(total)} booked. Sundays closed.{m === 12 ? ' Dec 25 off.' : m === 1 ? ' Jan 1 off.' : ''}</p>
+          <h1 className="fd-h1">{MNAME[m]} <span className="fd-calyr">{yr}</span></h1>
+          <p className="fd-sub">Tap a day to see everything on it. Sundays closed{m === 12 ? ', Dec 25 off' : m === 1 ? ', Jan 1 off' : ''}.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="fd-round" aria-label="Last month" disabled={mi === 0} style={{ opacity: mi === 0 ? 0.4 : 1 }} onClick={() => setMi(mi - 1)}>‹</button>
-          <button type="button" className="fd-round" aria-label="Next month" disabled={mi === MS.length - 1} style={{ opacity: mi === MS.length - 1 ? 0.4 : 1 }} onClick={() => setMi(mi + 1)}>›</button>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {(m !== TODAY.m) && <button type="button" className="fd-btn sm" onClick={() => go(1)}>Today</button>}
+          <button type="button" className="fd-round" aria-label="Last month" disabled={mi === 0} style={{ opacity: mi === 0 ? 0.4 : 1 }} onClick={() => go(mi - 1)}>‹</button>
+          <button type="button" className="fd-round" aria-label="Next month" disabled={mi === MS.length - 1} style={{ opacity: mi === MS.length - 1 ? 0.4 : 1 }} onClick={() => go(mi + 1)}>›</button>
         </div>
       </div>
-      <div className="fd-legend">{['request', 'quoted', 'baking', 'ready', 'done'].map((k) => <Dot key={k} status={k} />)}</div>
-      <div className="fd-cal">
-        {DOW.map((d) => <div key={d} className="fd-cal-h">{d.slice(0, 3)}</div>)}
-        {cells.map((d, i) => {
-          const valid = d >= 1 && d <= mdays, sun = i % 7 === 0, off = DAYS_OFF.includes(`${m}-${d}`);
-          const list = valid ? dec.filter((o) => o.d === d) : [];
-          return (
-            <div key={i} className={'fd-cal-c' + (!valid ? ' out' : '') + (valid && (sun || off) ? ' closed' : '') + (m === TODAY.m && d === TODAY.d ? ' today' : '')}>
-              {valid && <span className="num">{d}</span>}
-              {valid && (sun || off) && <span className="fd-closed">{off ? 'Day off' : 'Closed'}</span>}
-              {list.map((o) => (
-                <button key={o.id} type="button" className="fd-chip" style={{ '--c': ST[o.status].color }} onClick={() => setOpen(o.id)}>{first(o.name)}{o.time ? ` ${o.time}` : ''}</button>
-              ))}
+
+      <div className="fd-tiles" key={'t' + m}>
+        {[['#B32359', 'Cakes', <Num v={all.length} />, `${all.filter((o) => o.status === 'request').length} still to quote`], ['#2E7D4F', 'Booked', <Num v={total} f={money} />, 'Quoted and paid'], ['#B7791F', 'Busiest day', counts[busiest - 1] ? `${DOW[new Date(yr, m - 1, busiest).getDay()].slice(0, 3)} ${busiest}` : 'None yet', counts[busiest - 1] ? `${counts[busiest - 1]} cakes` : 'Wide open'], ['#1D6E7A', 'Open spots', <Num v={open} />, `Left this month, at ${CAP} a day`]].map(([c, t, v, s]) => (
+          <div className="fd-tile" key={t}><span className="fd-dot" style={{ color: '#4A1F2E' }}><i style={{ background: c }} />{t}</span><span className="fd-serif" style={{ fontSize: 32, lineHeight: 1.2 }}>{v}</span><small>{s}</small></div>
+        ))}
+      </div>
+
+      <div className="fd-legend fd-legend-f" role="group" aria-label="Show on the calendar">
+        {['request', 'quoted', 'baking', 'ready', 'done'].map((k) => (
+          <button key={k} type="button" aria-pressed={!hide[k]} onClick={() => setHide({ ...hide, [k]: !hide[k] })} style={{ '--c': ST[k].color }}>
+            <i />{ST[k].label}<small>{all.filter((o) => o.status === k).length}</small>
+          </button>
+        ))}
+      </div>
+
+      <div className="fd-calwrap">
+        <div className="fd-cal" key={'c' + m}>
+          {DOW.map((d) => <div key={d} className="fd-cal-h">{d.slice(0, 3)}</div>)}
+          {cells.map((d, i) => {
+            const valid = d >= 1 && d <= mdays;
+            if (!valid) return <div key={i} className="fd-cal-c out" aria-hidden="true" />;
+            const off = isOff(d), list = byDay(d), n = counts[d - 1], past = isPastDay(d);
+            const today = m === TODAY.m && d === TODAY.d && yr === 2026;
+            const sum = all.filter((o) => o.d === d).reduce((a, o) => a + (o.total || 0), 0);
+            return (
+              <div key={i} role="button" tabIndex={0} aria-pressed={sel === d} aria-label={`${MNAME[m]} ${d}, ${n} cakes`}
+                onClick={() => setSel(d)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(d); } }}
+                className={'fd-cal-c' + (off ? ' closed' : '') + (today ? ' today' : '') + (past ? ' past' : '') + (sel === d ? ' sel' : '')} style={{ animationDelay: `${Math.min(i, 34) * 12}ms` }}>
+                <div className="fd-cal-top">
+                  <span className="num">{d}</span>
+                  {today && <span className="fd-todaypill">Today</span>}
+                  {!off && !past && <span className="fd-cap" title={`${n} of ${CAP} spots`}>{Array.from({ length: Math.max(CAP, n) }, (_, k) => <i key={k} className={k < n ? (n > CAP ? 'over' : 'on') : ''} />)}</span>}
+                </div>
+                {off && <span className="fd-closed">{blocked[`${m}-${d}`] ? 'Closed by you' : DAYS_OFF.includes(`${m}-${d}`) ? 'Day off' : 'Closed'}</span>}
+                {holKeys[d] > 0 && <span className="fd-holtag" title={`${holKeys[d]} Christmas pickups`}>{holKeys[d]}<span className="lbl"> Christmas pickups</span></span>}
+                {list.slice(0, 3).map((o) => (
+                  <button key={o.id} type="button" className={'fd-chip2' + (o.status === 'request' ? ' req' : '') + (o.status === 'done' ? ' dn' : '')} style={{ '--c': ST[o.status].color }} onClick={(e) => { e.stopPropagation(); setOpen(o.id); }} title={`${o.name}, ${o.item}`}>
+                    {o.img ? <img src={o.img} alt="" /> : <span className="av">{first(o.name)[0]}</span>}
+                    <span className="nt"><span className="nm">{first(o.name)}</span><span className="tm">{o.time ? o.time.replace(':00', '') : o.status === 'request' ? 'To quote' : 'Any time'}</span></span>
+                  </button>
+                ))}
+                {list.length > 3 && <span className="fd-more2">+{list.length - 3} more</span>}
+                {sum > 0 && <span className="fd-daysum">{money(sum)}</span>}
+              </div>
+            );
+          })}
+        </div>
+
+        <aside className="fd-dayp" key={selKey}>
+          <p className="fd-dayp-k">{m === TODAY.m && sel === TODAY.d ? 'Today' : DOW[sd.getDay()]}</p>
+          <h2 className="fd-serif">{MNAME[m]} {sel}</h2>
+          {selOff ? <p className="fd-note" style={{ marginTop: 4 }}>{blocked[selKey] ? 'You closed this day. The order form won\'t offer it.' : 'The shop is closed.'}</p> : (
+            <>
+              <div className="fd-dayp-cap"><span><b>{selList.length}</b> of {CAP} spots</span><span>{selTotal ? money(selTotal) : ''}</span></div>
+              <div className="fd-meter"><i style={{ width: `${Math.min(100, (selList.length / CAP) * 100)}%`, background: selList.length > CAP ? '#B32359' : '#2E7D4F' }} /></div>
+            </>
+          )}
+          {holKeys[sel] > 0 && <p className="fd-holtag" style={{ marginTop: 12 }}>{holKeys[sel]} Christmas preorders to hand out</p>}
+          <div className="fd-dayp-list">
+            {selList.length === 0 && !selOff && <div className="fd-dayp-empty"><span className="fd-serif">Nothing booked</span><small>{isPastDay(sel) ? 'A quiet day.' : `${CAP} spots still open on your form.`}</small></div>}
+            {selList.map((o) => (
+              <button key={o.id} type="button" className="fd-dcard" onClick={() => setOpen(o.id)} style={{ '--c': ST[o.status].color }}>
+                {o.img ? <img src={o.img} alt="" /> : <span className="ph">{initials(o.name)}</span>}
+                <span className="tx">
+                  <span className="r1"><b>{o.name}</b><em>{o.time || 'No time'}</em></span>
+                  <small>{o.item}</small>
+                  <span className="r2"><Dot status={o.status} /><b>{o.total ? money(o.total) : 'To quote'}</b></span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {!isPastDay(sel) && !(new Date(yr, m - 1, sel).getDay() === 0 || DAYS_OFF.includes(selKey)) && (
+            <div className="fd-dayp-act">
+              {!selOff && <button type="button" className="fd-btn sm primary" onClick={() => setShowNew(true)}>Add an order</button>}
+              <button type="button" className="fd-btn sm" onClick={() => { setBlocked({ ...blocked, [selKey]: !blocked[selKey] }); setToast(blocked[selKey] ? `${MNAME[m]} ${sel} is open again.` : `${MNAME[m]} ${sel} closed. The form won't offer it.`); }}>{blocked[selKey] ? 'Open this day' : 'Close this day'}</button>
             </div>
-          );
-        })}
+          )}
+        </aside>
       </div>
     </div>
   );
