@@ -191,14 +191,12 @@ export function BakePlan({ orders, setOpen }) {
 }
 
 const STAGES = [['bake', 'To bake'], ['baked', 'Baked, cooling'], ['filled', 'Filled and iced'], ['decor', 'Decorating'], ['boxed', 'Boxed']];
-const TEAM = [['F', 'Frenchy', '#B32359'], ['N', 'Nadine', '#1D6E7A']];
 
 export function Board({ orders, update, advance, setOpen, setToast }) {
-  const [who, setWho] = useState('all');
   const [over, setOver] = useState(null);
   const today = new Date(2026, 11, TODAY.d);
   const days = Array.from({ length: 8 }, (_, i) => addDays(today, i));
-  const list = orders.filter((o) => ['baking', 'ready'].includes(o.status) && days.some((d) => sameDay(o, d)) && (who === 'all' || (o.who || 'F') === who)).sort((a, b) => sortKey(a) - sortKey(b));
+  const list = orders.filter((o) => ['baking', 'ready'].includes(o.status) && days.some((d) => sameDay(o, d))).sort((a, b) => sortKey(a) - sortKey(b));
   const stageOf = (o) => o.stage || (o.status === 'ready' ? 'boxed' : 'bake');
   const move = (o, st) => {
     if (stageOf(o) === st) return;
@@ -212,7 +210,6 @@ export function Board({ orders, update, advance, setOpen, setToast }) {
     <div className="fd-fade">
       <div className="fd-head">
         <div><h1 className="fd-h1">Kitchen board</h1><p className="fd-sub">Every cake for the next week, from oven to box. Drag a card, or tap the arrow to move it along.</p></div>
-        <div className="fd-seg" style={{ flex: 'none' }}>{[['all', 'Everyone'], ...TEAM.map(([k, n]) => [k, n])].map(([k, l]) => <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)}>{l}</button>)}</div>
       </div>
       <div className="fd-kb">
         {STAGES.map(([k, l], si) => {
@@ -222,11 +219,10 @@ export function Board({ orders, update, advance, setOpen, setToast }) {
               <h2><span>{l}</span><i>{col.length}</i></h2>
               {col.length === 0 && <p className="fd-kempty">Drop a cake here</p>}
               {col.map((o) => {
-                const fl = flagsOf(o), w = TEAM.find((t) => t[0] === (o.who || 'F'));
+                const fl = flagsOf(o);
                 return (
                   <article key={o.id} className="fd-kcard" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(o.id))}>
-                    <header><span className={'fd-when' + (when(o) === 'Today' ? ' hot' : '')}>{when(o)}{o.time ? `, ${o.time}` : ''}</span>
-                      <button type="button" className="fd-who" style={{ background: w[2] }} title={`Assigned to ${w[1]}. Tap to switch.`} onClick={() => update(o.id, { who: (o.who || 'F') === 'F' ? 'N' : 'F' })}>{w[0]}</button></header>
+                    <header><span className={'fd-when' + (when(o) === 'Today' ? ' hot' : '')}>{when(o)}{o.time ? `, ${o.time}` : ''}</span></header>
                     <button type="button" className="fd-kname" onClick={() => setOpen(o.id)}>{o.name}</button>
                     <p>{o.item}</p>
                     <ul className="fd-kdet">
@@ -786,7 +782,7 @@ const INTEG = [
 ];
 
 export function Settings({ setToast, auto, setAuto }) {
-  const [team, setTeam] = useState([['Frenchy', 'Owner', 'Everything'], ['Nadine', 'Baker', 'Kitchen, orders, register'], ['Marcus', 'Delivery', 'Deliveries for the day']]);
+  const [team, setTeam] = useState([['Owner', 'Owner', 'Everything']]);
   const [inv, setInv] = useState('');
   const [con, setCon] = useState(Object.fromEntries(INTEG.map((i) => [i[0], i[3] ? 'on' : 'off'])));
   const [modal, setModal] = useState(null);

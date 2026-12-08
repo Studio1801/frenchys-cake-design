@@ -350,11 +350,16 @@ export default function Dashboard() {
         <div className="fd-wrap">
           <div className="fd-top">
             <a href="/" className="fd-brand" aria-label="Frenchy's Studio, open the website">
-              <span className="fd-mark">FRENCHY'S</span>
-              <span className="fd-rule" aria-hidden="true"></span>
+              <svg className="fd-slice" width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">
+                <path d="M7 12.5 L39 9 L24.5 40.5 Z" fill="#F2B6C8" stroke="#E295AD" strokeWidth="1.2" strokeLinejoin="round" />
+                <path d="M7 12.5 L39 9 L38 13.2 L8.6 16.4 Z" fill="#FBD9E3" />
+                <path d="M14.5 22.5 L30 20.8" stroke="#E295AD" strokeWidth="1.1" strokeLinecap="round" />
+                <path d="M19.6 13.8c-1.9-3.4 1.4-6.6 4.6-5.2 3 1.3 2.5 5.4-.6 5.6-2.2.1-2.9-2.5-1.1-3.3" fill="none" stroke="#B32359" strokeWidth="1.7" strokeLinecap="round" />
+                <circle cx="31.5" cy="15.2" r="1.5" fill="#B32359" /><circle cx="13" cy="16.6" r="1.2" fill="#7A5CC2" /><circle cx="27" cy="29.5" r="1.1" fill="#7A5CC2" />
+              </svg>
               <span className="fd-brandtext">
-                <span className="fd-studio">Studio</span>
-                <span className="fd-status fd-desk"><i className={shopOpen ? 'on' : ''} aria-hidden="true"></i>{shopOpen ? 'Shop open until 5pm' : 'Shop closed · opens 10am'}</span>
+                <span className="fd-wordline"><span className="fd-word">Frenchy<span className="fd-apos">’</span>s</span><span className="fd-studiotag">Studio</span></span>
+                <span className="fd-status fd-desk"><i className={shopOpen ? 'on' : ''} aria-hidden="true"></i>{shopOpen ? 'Open now, closes at 5' : 'Closed, opens at 10'}<span className="fd-dot">·</span>Remsen Ave</span>
               </span>
             </a>
             <div className="fd-tools">
