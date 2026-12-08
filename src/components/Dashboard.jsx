@@ -849,87 +849,164 @@ function AllOrders({ orders, setOpen, setShowNew }) {
 }
 
 /* ---------- Customers ---------- */
+/* ---------- Customers and rewards ---------- */
+const PAST = { 'lina.torres@gmail.com': [3, 830, 'Mar 14'], 'sumbo.o@gmail.com': [2, 450, 'Jan 9'], 'nadia.j@gmail.com': [1, 170, 'Jun 2'], 'ritsuko.b@gmail.com': [1, 210, 'Aug 20'], 'vbennett@gmail.com': [1, 175, 'May 3'], 'teri.ross@gmail.com': [1, 125, 'Jan 14'], 'natia.d@gmail.com': [2, 420, 'Jul 18'], 'grace.a@gmail.com': [1, 290, 'Apr 11'] };
+const PTS_FOR = 300, REWARD = 25;
+const LEVELS = [['Showpiece', 500, '#B32359', '$500 and up'], ['Two tier', 250, '#B7791F', '$250 to $499'], ['First slice', 0, '#C98FA2', 'Under $250']];
+const levelOf = (spent) => LEVELS.find((l) => spent >= l[1]);
+
 function Customers({ setToast, orders, setOpen }) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('spent');
-  const people = Object.values(orders.filter((o) => !o.declined).reduce((a, o) => {
-    const k = o.email; const c = a[k] || (a[k] = { name: o.name, email: o.email, phone: o.phone, n: 0, spent: 0, last: o, via: o.via || 'Site', next: null });
-    c.n += 1; if (o.status !== 'request' && o.status !== 'quoted') c.spent += o.total;
-    if (isPast(o) || o.status === 'done') { if (sortKey(o) > sortKey(c.last) || !(isPast(c.last) || c.last.status === 'done')) c.last = o; }
+  const [used, setUsed] = useState(() => { try { return JSON.parse(localStorage.getItem('frenchy-rewards') || '{}'); } catch (e) { return {}; } });
+  const [prof, setProf] = useState(null);
+  const [done, setDone] = useState({});
+  useEffect(() => { try { localStorage.setItem('frenchy-rewards', JSON.stringify(used)); } catch (e) { /* ignore */ } }, [used]);
+  const people = Object.values(orders.filter((o) => !o.declined && o.email).reduce((a, o) => {
+    const k = o.email; const p = PAST[k] || [0, 0];
+    const c = a[k] || (a[k] = { name: o.name, email: o.email, phone: o.phone, n: p[0], spent: p[1], orders: [], last: null, via: o.via || 'Site', next: null, since: p[2] });
+    c.n += 1; c.orders.push(o); if (['baking', 'ready', 'done'].includes(o.status)) c.spent += o.total;
+    if ((isPast(o) || o.status === 'done') && (!c.last || sortKey(o) > sortKey(c.last))) c.last = o;
     if (!isPast(o) && o.status !== 'done' && (!c.next || sortKey(o) < sortKey(c.next))) c.next = o;
     return a;
-  }, {}));
-  const list = people.filter((c) => (c.name + c.email + c.phone).toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'orders' ? b.n - a.n : b.spent - a.spent));
-  const [done, setDone] = useState({});
+  }, {})).map((c) => { const pts = Math.max(0, Math.floor(c.spent) - (used[c.email] || 0) * PTS_FOR); return { ...c, pts, rewards: Math.floor(pts / PTS_FOR), lvl: levelOf(c.spent) }; });
+  const reps = people.filter((c) => c.n > 1);
+  const total = people.reduce((a, c) => a + c.spent, 0), repSpent = reps.reduce((a, c) => a + c.spent, 0);
+  const pct = total ? repSpent / total : 0;
+  const ready = people.filter((c) => c.rewards > 0).sort((a, b) => b.pts - a.pts);
+  const top = [...people].sort((a, b) => b.spent - a.spent).slice(0, 3);
+  const SORTS = { spent: ['Top spenders', (a, b) => b.spent - a.spent], orders: ['Most orders', (a, b) => b.n - a.n], reward: ['Reward ready', (a, b) => b.pts - a.pts], name: ['A to Z', (a, b) => a.name.localeCompare(b.name)] };
+  const list = people.filter((c) => (c.name + c.email + c.phone).toLowerCase().includes(q.toLowerCase())).filter((c) => sort !== 'reward' || c.rewards > 0).sort(SORTS[sort][1]);
   const send = (id, msg) => { setDone({ ...done, [id]: true }); setToast(msg); };
-  const regulars = [['Lina Torres', 5, 1840], ['Sumbo Okafor', 4, 720], ['Nadia Joseph', 3, 410], ['Ritsuko Brown', 2, 420], ['Victoria Bennett', 2, 350], ['Teri Ross', 2, 330]];
+  const redeem = (c) => { setUsed({ ...used, [c.email]: (used[c.email] || 0) + 1 }); setToast({ msg: `$${REWARD} off used for ${first(c.name)}. Take it off their next cake.`, undo: () => { setUsed((u) => ({ ...u, [c.email]: Math.max(0, (u[c.email] || 1) - 1) })); setToast('Undone.'); } }); };
   const wins = [
-    { title: 'Birthdays coming up', n: 2, color: '#B32359', sub: 'Ordered a birthday cake about a year ago and nothing booked yet.', btn: 'Send text', cls: 'primary', items: [['b1', "Jayden's birthday", 'Jan 9, Sumbo Okafor'], ['b2', "Mia's birthday", 'Jan 14, Teri Ross']] },
-    { title: 'Ask for a Google review', n: 3, color: '#2E7D4F', sub: 'Picked up in the last week. Reviews are what new customers read first.', btn: 'Ask', cls: 'green', items: [['r1', 'Grace Adeyemi', 'Baptism cake, Dec 5'], ['r2', 'Victoria Bennett', 'Birthday cake, Dec 4'], ['r3', 'Marcus Bell', 'Graduation cake, Dec 2']] },
-    { title: 'Gone quiet', n: 2, color: '#B7791F', sub: 'Regulars with no order in over 4 months.', btn: 'Say hi', cls: 'gold', items: [['q1', 'Natia Davis', 'Last cake Jul 18, 3 orders'], ['q2', 'Maria Moreno', 'Last cake Aug 2, 2 orders']] }
+    { title: 'Birthdays coming up', color: '#B32359', sub: 'Ordered a birthday cake about a year ago and nothing booked yet.', btn: 'Send text', cls: 'primary', items: [['b1', "Jayden's birthday", 'Jan 9, Sumbo Okafor', 'Sumbo'], ['b2', "Mia's birthday", 'Jan 14, Teri Ross', 'Teri']] },
+    { title: `$${REWARD} off waiting`, color: '#2E7D4F', sub: 'Earned a reward and may not know it. Telling them brings them back.', btn: 'Let them know', cls: 'green', items: ready.slice(0, 3).map((c) => ['rw' + c.email, c.name, `${c.pts} points, ${c.rewards} reward${c.rewards > 1 ? 's' : ''}`, first(c.name)]) },
+    { title: 'Gone quiet', color: '#B7791F', sub: 'Regulars with no order in over 4 months.', btn: 'Say hi', cls: 'gold', items: [['q1', 'Natia Davis', 'Last cake Jul 18, 3 orders', 'Natia'], ['q2', 'Maria Moreno', 'Last cake Aug 2, 2 orders', 'Maria']] }
   ];
+  const pcust = prof ? people.find((c) => c.email === prof) : null;
   return (
     <div className="fd-fade">
       <div className="fd-split">
         <section className="fd-hero pink">
-          <Ring pct={0.61} size={150} stroke={16}><span className="fd-serif" style={{ fontSize: 36 }}>61%</span></Ring>
+          <Ring pct={pct} size={150} stroke={16}><span className="fd-serif" style={{ fontSize: 36 }}><Num v={Math.round(pct * 100)} f={(n) => Math.round(n) + '%'} /></span></Ring>
           <div>
             <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: '#B32359' }}>Your regulars</p>
-            <h1 className="fd-serif" style={{ margin: '8px 0 0', fontSize: 'clamp(30px,3.2vw,42px)', lineHeight: 1.08 }}>61% of your sales come from people who came back.</h1>
-            <p style={{ margin: '14px 0 0', fontSize: 15.5, lineHeight: 1.55, color: '#7A3C50' }}>22 of your 58 customers this year ordered more than once. A small thank you after each pickup keeps that number going up.</p>
+            <h1 className="fd-serif" style={{ margin: '8px 0 0', fontSize: 'clamp(30px,3.2vw,42px)', lineHeight: 1.08 }}>{Math.round(pct * 100)}% of your sales come from people who came back.</h1>
+            <p style={{ margin: '14px 0 0', fontSize: 15.5, lineHeight: 1.55, color: '#7A3C50' }}>{reps.length} of your {people.length} customers ordered more than once. Every dollar they pay is a point, and {PTS_FOR} points is ${REWARD} off their next cake.</p>
           </div>
         </section>
         <section className="fd-box">
-          <h2 className="fd-serif" style={{ margin: 0, fontSize: 26 }}>Top regulars</h2>
-          <p style={{ margin: '4px 0 12px', fontSize: 14, color: '#8A4459' }}>This year, by money spent.</p>
-          {regulars.map(([n, c, t]) => (
-            <div className="fd-row" key={n}>
-              <span style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}><span className="fd-av">{initials(n)}</span><span><b>{n}</b><small>{c} cakes</small></span></span>
-              <span className="fd-serif" style={{ fontSize: 19 }}>{money(t)}</span>
-            </div>
-          ))}
-          <button type="button" className="fd-more" onClick={() => document.getElementById('all-customers')?.scrollIntoView({ behavior: 'smooth' })}>See all customers ›</button>
+          <h2 className="fd-serif" style={{ margin: 0, fontSize: 26 }}>The levels</h2>
+          <p style={{ margin: '4px 0 6px', fontSize: 14, color: '#8A4459' }}>Customers move up as they spend. Their level shows on every order.</p>
+          {LEVELS.map(([n, min, c, r]) => {
+            const ls = people.filter((x) => x.lvl[0] === n).sort((a, b) => b.spent - a.spent);
+            return (
+              <div key={n} className="fd-lv" style={{ '--lc': c }}>
+                <div className="fd-lvh"><i /><b>{n}</b><small>{r}</small><em>{ls.length}</em></div>
+                <div className="fd-stack">{ls.slice(0, 7).map((x) => <button key={x.email} type="button" className="fd-av sm" title={x.name} onClick={() => setProf(x.email)}>{initials(x.name)}</button>)}{ls.length > 7 && <span className="more">+{ls.length - 7}</span>}</div>
+              </div>
+            );
+          })}
         </section>
       </div>
+
       <h2 className="fd-serif" style={{ margin: '36px 0 14px', fontSize: 28 }}>Easy wins this week</h2>
       <div className="fd-wins">
         {wins.map((w) => (
           <section className="fd-box" key={w.title}>
-            <h3 style={{ margin: 0, display: 'flex', alignItems: 'baseline', gap: 10, fontSize: 17 }}><span className="fd-serif" style={{ fontSize: 38, color: w.color, fontWeight: 400 }}>{w.n}</span>{w.title}</h3>
+            <h3 style={{ margin: 0, display: 'flex', alignItems: 'baseline', gap: 10, fontSize: 17 }}><span className="fd-serif" style={{ fontSize: 38, color: w.color, fontWeight: 400 }}>{w.items.length}</span>{w.title}</h3>
             <p style={{ margin: '4px 0 10px', fontSize: 14, color: '#8A4459', lineHeight: 1.5 }}>{w.sub}</p>
-            {w.items.map(([id, a, b]) => (
+            {w.items.length === 0 && <p className="fd-note">Nothing right now.</p>}
+            {w.items.map(([id, a, b, who]) => (
               <div className="fd-row" key={id}>
                 <span style={{ minWidth: 0 }}><b>{a}</b><small>{b}</small></span>
-                {done[id] ? <span style={{ fontSize: 13, color: '#8A4459' }}>Sent</span> : <button type="button" className={'fd-btn sm ' + w.cls} onClick={() => send(id, `Text sent to ${b.includes(',') && w.title.startsWith('Birth') ? b.split(', ')[1] : a}.`)}>{w.btn}</button>}
+                {done[id] ? <span style={{ fontSize: 13, color: '#8A4459' }}>Sent</span> : <button type="button" className={'fd-btn sm ' + w.cls} onClick={() => send(id, `Text sent to ${who}.`)}>{w.btn}</button>}
               </div>
             ))}
           </section>
         ))}
       </div>
+
+      <h2 className="fd-serif" style={{ margin: '36px 0 14px', fontSize: 28 }}>Top fans</h2>
+      <div className="fd-pods">
+        {top.map((c, i) => (
+          <button key={c.email} type="button" className={'fd-pod p' + (i + 1)} onClick={() => setProf(c.email)}>
+            <span className="rk">{i + 1}</span>
+            <span className="fd-av lg">{initials(c.name)}</span>
+            <b>{c.name}</b>
+            <span className="fd-lvtag" style={{ '--lc': c.lvl[2] }}>{c.lvl[0]}</span>
+            <span className="st"><span><em>{money(c.spent)}</em>spent</span><span><em>{c.n}</em>cakes</span><span><em>{c.pts}</em>points</span></span>
+          </button>
+        ))}
+      </div>
+
       <div id="all-customers" className="fd-head" style={{ marginTop: 40 }}>
         <h2 className="fd-serif" style={{ margin: 0, fontSize: 28 }}>All customers <span style={{ fontFamily: "'Hanken Grotesk', sans-serif", fontSize: 14, color: '#8A4459' }}>{people.length}</span></h2>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <input className="fd-search" placeholder="Search name, phone or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search customers" />
-          <div className="fd-seg" style={{ flex: 'none' }}>{[['spent', 'Top spenders'], ['orders', 'Most orders'], ['name', 'A to Z']].map(([k, l]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div>
+          <div className="fd-seg" style={{ flex: 'none' }}>{Object.entries(SORTS).map(([k, [l]]) => <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>{l}{k === 'reward' && ready.length ? ` ${ready.length}` : ''}</button>)}</div>
         </div>
       </div>
       <div className="fd-tablewrap">
         <table className="fd-table">
-          <thead><tr><th>Customer</th><th className="r">Orders</th><th className="r">Spent</th><th>Last cake</th><th>Next up</th><th>Phone</th><th>Came in by</th></tr></thead>
+          <thead><tr><th>Customer</th><th>Level</th><th className="r">Orders</th><th className="r">Spent</th><th>Points</th><th>Next up</th><th>Phone</th><th>Came in by</th></tr></thead>
           <tbody>
             {list.map((c) => (
-              <tr key={c.email} onClick={() => setOpen((c.next || c.last).id)}>
+              <tr key={c.email} onClick={() => setProf(c.email)}>
                 <td><span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="fd-av">{initials(c.name)}</span><b>{c.name}</b>{c.n > 1 && <span className="fd-new" style={{ background: '#2E7D4F' }}>Regular</span>}</span></td>
+                <td><span className="fd-lvtag" style={{ '--lc': c.lvl[2] }}>{c.lvl[0]}</span></td>
                 <td className="r">{c.n}</td><td className="r">{money(c.spent)}</td>
-                <td>{c.last.item.split(',')[0]}, {MONTHS[c.last.m - 1]} {c.last.d}</td>
+                <td><span className="fd-ptsbar"><i style={{ width: `${((c.pts % PTS_FOR) / PTS_FOR) * 100}%` }} /></span> <b>{c.pts}</b>{c.rewards > 0 && <span className="fd-new" style={{ background: '#B7791F' }}>${REWARD * c.rewards} off ready</span>}</td>
                 <td>{c.next ? <><Dot status={c.next.status} /> {MONTHS[c.next.m - 1]} {c.next.d}</> : <span className="muted">Nothing booked</span>}</td>
                 <td>{c.phone}</td><td>{c.via}</td>
               </tr>
             ))}
+            {list.length === 0 && <tr><td colSpan={8} className="muted" style={{ padding: 24 }}>Nobody here yet.</td></tr>}
           </tbody>
         </table>
       </div>
+      {pcust && <CustProfile c={pcust} close={() => setProf(null)} redeem={redeem} setOpen={setOpen} setToast={setToast} />}
+    </div>
+  );
+}
+
+function CustProfile({ c, close: onClose, redeem, setOpen, setToast }) {
+  const [out, close] = useExit(onClose);
+  const toNext = PTS_FOR - (c.pts % PTS_FOR);
+  const nextLv = [...LEVELS].reverse().find((l) => l[1] > c.spent);
+  return (
+    <div className={'fd-overlay' + (out ? ' out' : '')} onClick={close}>
+      <aside className="fd-drawer" role="dialog" aria-modal="true" aria-label={c.name} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="fd-round sm" aria-label="Close" style={{ float: 'right' }} onClick={close}>×</button>
+        <span className="fd-av lg">{initials(c.name)}</span>
+        <h2 className="fd-serif" style={{ margin: '12px 0 4px', fontSize: 34, lineHeight: 1.05 }}>{c.name}</h2>
+        <p style={{ margin: 0, color: '#8A4459', fontSize: 14.5 }}><span className="fd-lvtag" style={{ '--lc': c.lvl[2] }}>{c.lvl[0]}</span> {c.n} cakes{c.since ? `, first one ${c.since}` : ''}</p>
+        <div className="fd-ptcard">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><span className="fd-serif" style={{ fontSize: 48, lineHeight: 1 }}><Num v={c.pts} /></span><small>points</small></div>
+          <div className="fd-ptsbar big"><i style={{ width: `${((c.pts % PTS_FOR) / PTS_FOR) * 100}%` }} /></div>
+          <p>{c.rewards > 0 ? <><b>${REWARD * c.rewards} off ready to use.</b> {toNext} more points to the next one.</> : <>{toNext} points to ${REWARD} off.</>}{nextLv ? ` ${money(nextLv[1] - c.spent)} more to reach ${nextLv[0]}.` : ''}</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {c.rewards > 0 && <button type="button" className="fd-btn sm primary" onClick={() => redeem(c)}>Use ${REWARD} off</button>}
+            <button type="button" className="fd-btn sm" onClick={() => setToast(`Points texted to ${first(c.name)}.`)}>Text them their points</button>
+          </div>
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <div className="fd-kv"><span>Spent with you</span><b>{money(c.spent)}</b></div>
+          <div className="fd-kv"><span>Phone</span><b><a href={`tel:${c.phone.replace(/[^\d]/g, '')}`}>{c.phone}</a></b></div>
+          <div className="fd-kv"><span>Email</span><b><a href={`mailto:${c.email}`}>{c.email}</a></b></div>
+          <div className="fd-kv"><span>Came in by</span><b>{c.via}</b></div>
+        </div>
+        <h3 className="fd-dh">Orders</h3>
+        <div className="fd-dayp-list" style={{ marginTop: 0 }}>
+          {[...c.orders].sort((a, b) => sortKey(b) - sortKey(a)).map((o) => (
+            <button key={o.id} type="button" className="fd-dcard" style={{ '--c': ST[o.status].color }} onClick={() => { close(); setTimeout(() => setOpen(o.id), 220); }}>
+              {o.img ? <img src={o.img} alt="" /> : <span className="ph">{initials(o.name)}</span>}
+              <span className="tx"><span className="r1"><b>{o.item.split(',')[0]}</b><em>{shortDate(o)}</em></span><small>{o.inside}</small><span className="r2"><Dot status={o.status} /><b>{o.total ? money(o.total) : 'To quote'}</b></span></span>
+            </button>
+          ))}
+        </div>
+      </aside>
     </div>
   );
 }
