@@ -594,57 +594,121 @@ function RefundModal({ t, onClose, onDone }) {
 const REVIEWS = [
   ['Grace A.', 5, '2 days ago', 'The baptism cake was even prettier than the picture. Delivery and setup were perfect.', null],
   ['Victoria B.', 5, '4 days ago', 'Guava and cream cheese is my new favorite. Everyone asked where the cake was from.', 'Thank you Victoria! Guava is my favorite too.'],
-  ['Marcus B.', 5, '1 week ago', 'Ordered a graduation cake on short notice. Frenchy made it happen.', null],
+  ['Marcus B.', 5, '1 week ago', 'Ordered a graduation cake on short notice and it was perfect. Will be back.', null],
   ['Darnell H.', 4, '3 weeks ago', 'Beautiful number cake and great taste. Pickup took a few minutes longer than planned.', 'Thank you Darnell, and sorry about the wait. Next time it will be boxed and ready.'],
   ['Natia D.', 5, '1 month ago', 'Third year ordering for my daughter. Never disappoints.', null]
 ];
 
+const RV_TONES = [['#FBE1E7', '#9E1F4E'], ['#E9E1F7', '#5B3E96'], ['#FCEBD6', '#8A4A16'], ['#DDEFE4', '#2F6A45'], ['#E1ECF7', '#2E5A86']];
+const RV_MONTHS = [['Jul', 2], ['Aug', 3], ['Sep', 4], ['Oct', 3], ['Nov', 5], ['Dec', 9]];
+function Stars({ n, size = 15 }) {
+  return (
+    <span className="rv-stars" aria-label={`${n} out of 5 stars`}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <svg key={i} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L10 14.5l-5.1 2.9 1.1-5.8-4.3-4 5.8-.7z" fill={i < n ? '#E3A72F' : '#EAD9DF'} /></svg>
+      ))}
+    </span>
+  );
+}
+
 export function Reviews({ auto, setAuto, setToast }) {
   const [rs, setRs] = useState(REVIEWS);
   const [reply, setReply] = useState(null);
+  const [filter, setFilter] = useState('all');
   const dist = [[5, 79], [4, 6], [3, 1], [2, 0], [1, 1]];
+  const sent = 31, left = 14, pct = Math.round((left / sent) * 100);
+  const R = 46, C = 2 * Math.PI * R;
+  const maxM = Math.max(...RV_MONTHS.map((m) => m[1]));
+  const needs = rs.filter((r) => !r[4]).length;
+  const shown = rs.map((r, i) => [r, i]).filter(([r]) => filter === 'all' || (filter === 'reply' ? !r[4] : r[1] < 5));
+  const feat = rs[1];
   return (
     <div className="fd-fade">
       <div className="fd-head"><div><h1 className="fd-h1">Reviews</h1><p className="fd-sub">Your Google reviews, and the thank you notes that ask for them.</p></div>
         <button type="button" className="fd-btn" onClick={() => { navigator.clipboard?.writeText('g.page/r/frenchycakes/review'); setToast('Review link copied. Put it on your receipts and Instagram.'); }}>Copy review link</button></div>
-      <div className="fd-split" style={{ marginTop: 20 }}>
-        <section className="fd-hero pink" style={{ alignItems: 'center' }}>
-          <div style={{ textAlign: 'center', flex: 'none' }}>
-            <p className="fd-serif" style={{ fontSize: 84, lineHeight: 0.9, margin: 0 }}><Num v={4.9} f={(n) => n.toFixed(1)} /></p>
-            <p style={{ margin: '6px 0 0', color: '#E9A820', fontSize: 22, letterSpacing: 2 }} aria-label="5 stars">★★★★★</p>
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: '#7A3C50' }}>87 Google reviews</p>
+
+      <div className="rv-top">
+        <section className="rv-score" aria-label="Google rating">
+          <div className="rv-big">
+            <p className="rv-num"><Num v={4.9} f={(n) => n.toFixed(1)} /></p>
+            <Stars n={5} size={20} />
+            <p className="rv-count">87 reviews on Google</p>
           </div>
-          <div style={{ flex: '1 1 260px' }}>
-            {dist.map(([s, n]) => <div key={s} className="fd-dist"><span>{s}★</span><i><b style={{ width: `${(n / 87) * 100}%` }} /></i><em>{n}</em></div>)}
-            <p style={{ margin: '14px 0 0', fontSize: 15, color: '#7A3C50', lineHeight: 1.5 }}><b>+9 this month</b>, up from 3 in October. Most came from the thank you note after pickup.</p>
+          <div className="rv-dist">
+            {dist.map(([st, n]) => (
+              <div key={st} className="rv-bar"><span>{st}</span><i><b style={{ width: `${Math.max(n ? 2 : 0, (n / 87) * 100)}%` }} /></i><em>{n}</em></div>
+            ))}
+          </div>
+          <div className="rv-months" aria-label="New reviews per month">
+            <p className="rv-kick">New reviews by month</p>
+            <div className="rv-cols">
+              {RV_MONTHS.map(([m, n], i) => (
+                <div key={m} className={'rv-col' + (i === RV_MONTHS.length - 1 ? ' now' : '')}><em>{n}</em><i style={{ height: `${(n / maxM) * 100}%` }} /><span>{m}</span></div>
+              ))}
+            </div>
+            <p className="rv-note"><b>+9 in December</b>, three times October. Most came from the thank you note after pickup.</p>
           </div>
         </section>
-        <section className="fd-box">
+
+        <section className="rv-ask">
           <h2 className="fd-serif fd-h2">Asking for reviews</h2>
-          <div className="fd-kv"><span>Thank you notes sent in November</span><b>31</b></div>
-          <div className="fd-kv"><span>Left a review</span><b>14, that's 45%</b></div>
-          <div className="fd-kv"><span>Average time to review</span><b>Same day</b></div>
-          <div className="fd-row" style={{ marginTop: 8 }}><span><b>Ask after every pickup</b><small>Thank you note with your review link, the next morning.</small></span><Switch on={!!auto.thx} label="Ask after every pickup" onClick={() => setAuto({ ...auto, thx: !auto.thx })} /></div>
+          <div className="rv-ring">
+            <svg width="118" height="118" viewBox="0 0 118 118" aria-hidden="true">
+              <circle cx="59" cy="59" r={R} fill="none" stroke="#F6E3E9" strokeWidth="11" />
+              <circle cx="59" cy="59" r={R} fill="none" stroke="#B32359" strokeWidth="11" strokeLinecap="round" strokeDasharray={`${(C * pct) / 100} ${C}`} transform="rotate(-90 59 59)" />
+            </svg>
+            <div className="rv-ringtxt"><b>{pct}%</b><span>left a review</span></div>
+            <ul className="rv-funnel">
+              <li><b>{sent}</b> thank you notes sent in November</li>
+              <li><b>{left}</b> turned into reviews</li>
+              <li><b>Same day</b> is the usual wait</li>
+            </ul>
+          </div>
+          <div className="fd-row" style={{ marginTop: 6 }}><span><b>Ask after every pickup</b><small>Thank you note with your review link, the next morning.</small></span><Switch on={!!auto.thx} label="Ask after every pickup" onClick={() => setAuto({ ...auto, thx: !auto.thx })} /></div>
           <div className="fd-row"><span><b>Only ask happy customers</b><small>Skip anyone who had a refund or a complaint.</small></span><Switch on label="Only ask happy customers" onClick={() => setToast('Kept on. You can change this during setup.')} /></div>
         </section>
       </div>
-      <h2 className="fd-serif" style={{ margin: '30px 0 12px', fontSize: 28 }}>Latest reviews</h2>
-      <div className="fd-revs">
-        {rs.map(([n, s, w, t, r], i) => (
-          <article key={i} className="fd-box">
-            <header style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="fd-av">{initials(n)}</span><span style={{ flex: 1 }}><b>{n}</b><small style={{ display: 'block', color: '#8A4459', fontSize: 12.5 }}>{w} on Google</small></span><span style={{ color: '#E9A820' }}>{'★'.repeat(s)}<span style={{ color: '#EAD9DF' }}>{'★'.repeat(5 - s)}</span></span></header>
-            <p style={{ margin: '10px 0 0', fontSize: 14.5, lineHeight: 1.55 }}>{t}</p>
-            {r ? <p className="fd-reply" style={{ marginTop: 10 }}><b>You replied:</b> {r}</p> : reply === i ? (
-              <div style={{ marginTop: 10 }}>
-                <textarea className="fd-in" rows={3} defaultValue={`Thank you so much, ${n.split(' ')[0]}! It was a joy to make. See you for the next one.`} id={'rv' + i} />
-                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                  <BusyButton className="fd-btn sm primary" onClick={() => { const v = document.getElementById('rv' + i).value; setRs(rs.map((x, j) => (j === i ? [x[0], x[1], x[2], x[3], v] : x))); setReply(null); setToast('Reply posted to Google.'); }}>Post reply</BusyButton>
-                  <button type="button" className="fd-btn sm" onClick={() => setReply(null)}>Cancel</button>
+
+      <figure className="rv-feat">
+        <img src="/images/sugar-flower-garden.jpg" alt="" />
+        <div>
+          <p className="rv-kick">Review of the week</p>
+          <blockquote className="fd-serif">“{feat[3]}”</blockquote>
+          <figcaption><Stars n={feat[1]} /> <b>{feat[0]}</b> · {feat[2]} on Google</figcaption>
+        </div>
+      </figure>
+
+      <div className="rv-listhead">
+        <h2 className="fd-serif" style={{ margin: 0, fontSize: 30 }}>Latest reviews</h2>
+        <div className="fd-seg" style={{ flex: 'none' }}>
+          {[['all', 'All'], ['reply', `Needs a reply${needs ? ' · ' + needs : ''}`], ['low', 'Under 5 stars']].map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
+        </div>
+      </div>
+      <div className="rv-list">
+        {shown.map(([[n, st, w, t, r], i]) => {
+          const tone = RV_TONES[i % RV_TONES.length];
+          return (
+            <article key={i} className={'rv-card' + (!r ? ' open' : '')}>
+              <header>
+                <span className="rv-av" style={{ background: tone[0], color: tone[1] }}>{initials(n)}</span>
+                <span className="rv-who"><b>{n}</b><small>{w} on Google</small></span>
+                {!r && <span className="rv-flag">Needs a reply</span>}
+              </header>
+              <Stars n={st} />
+              <p className="rv-text">{t}</p>
+              {r ? <div className="rv-bubble"><small>Your reply</small>{r}</div> : reply === i ? (
+                <div style={{ marginTop: 12 }}>
+                  <textarea className="fd-in" rows={3} defaultValue={`Thank you so much, ${n.split(' ')[0]}! It was a joy to make. See you for the next one.`} id={'rv' + i} />
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                    <BusyButton className="fd-btn sm primary" onClick={() => { const v = document.getElementById('rv' + i).value; setRs(rs.map((x, j) => (j === i ? [x[0], x[1], x[2], x[3], v] : x))); setReply(null); setToast('Reply posted to Google.'); }}>Post reply</BusyButton>
+                    <button type="button" className="fd-btn sm" onClick={() => setReply(null)}>Cancel</button>
+                  </div>
                 </div>
-              </div>
-            ) : <button type="button" className="fd-btn sm" style={{ marginTop: 10 }} onClick={() => setReply(i)}>Reply</button>}
-          </article>
-        ))}
+              ) : <button type="button" className="rv-replybtn" onClick={() => setReply(i)}>Write a reply →</button>}
+            </article>
+          );
+        })}
+        {!shown.length && <p className="rv-empty fd-serif">Nothing here. Every review has a reply.</p>}
       </div>
     </div>
   );
