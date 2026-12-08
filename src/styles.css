@@ -1265,3 +1265,6 @@ details[open] summary~*{animation:none}
 .sh-nav a:hover{background-size:100% 1px}
 @media (prefers-reduced-motion:reduce){.shopcard,.pop-in,.fd-ithread,.fd-kcard,.fd-nrow{animation:none}details::details-content{transition:none}}
 @media (min-width:641px){.fd-ed-tabs{flex-wrap:nowrap;gap:2px}.fd-ed-tabs button{padding:8px 11px;font-size:13.5px;white-space:nowrap}}
+.sk-pop{transform-box:fill-box;transform-origin:50% 70%;animation:skPop .6s var(--spring-soft,cubic-bezier(.34,1.56,.64,1)) both}
+@keyframes skPop{from{opacity:0;transform:scale(.35) translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sk-pop{animation:none}}
