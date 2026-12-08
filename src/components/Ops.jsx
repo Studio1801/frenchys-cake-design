@@ -733,36 +733,113 @@ export function Reviews({ auto, setAuto, setToast }) {
 
 const AUD = [['all', 'Everyone', 58], ['regulars', 'Regulars', 22], ['birthday', 'Birthdays in January', 6], ['quiet', 'Quiet for 4+ months', 9], ['holiday', 'Bought last Christmas', 17]];
 const START_CAMPAIGNS = [
-  { id: 1, name: 'Christmas preorders are open', ch: 'Email and text', aud: 'Everyone', st: 'Sent', when: 'Dec 1', sent: 58, open: 41, orders: 9, rev: 1240 },
-  { id: 2, name: 'Birthday reminder', ch: 'Text', aud: 'Birthdays next month', st: 'Automatic', when: 'Every month, on the 1st', sent: 23, open: 23, orders: 7, rev: 1515 },
-  { id: 3, name: 'We miss you', ch: 'Email', aud: 'Quiet for 4+ months', st: 'Scheduled', when: 'Sat, Dec 12, 10am', sent: 0, open: 0, orders: 0, rev: 0 },
-  { id: 4, name: "Valentine's heart cakes", ch: 'Email and text', aud: 'Everyone', st: 'Draft', when: 'Not scheduled', sent: 0, open: 0, orders: 0, rev: 0 }
+  { id: 1, name: 'Christmas preorders are open', ch: 'Email and text', aud: 'Everyone', st: 'Sent', when: 'Dec 1', sent: 58, open: 41, orders: 9, rev: 1240, img: 'christmas-fruit-cake', msg: 'Christmas fruit cakes and sweet potato pies are back. Preorder for pickup Dec 22 to 24.' },
+  { id: 2, name: 'Birthday reminder', ch: 'Text', aud: 'Birthdays next month', st: 'Automatic', when: 'Every month, on the 1st', sent: 23, open: 23, orders: 7, rev: 1515, img: 'candy-drip', msg: 'Hi {first}! A birthday is coming up. Order the cake by the 10th and get a free topper.' },
+  { id: 3, name: 'We miss you', ch: 'Email', aud: 'Quiet for 4+ months', st: 'Scheduled', when: 'Sat, Dec 12, 10am', sent: 0, open: 0, orders: 0, rev: 0, img: 'sugar-peonies', msg: "It's been a while! Here's what's new at the shop, plus 10% off your next cake." },
+  { id: 4, name: "Valentine's heart cakes", ch: 'Email and text', aud: 'Everyone', st: 'Draft', when: 'Not scheduled', sent: 0, open: 0, orders: 0, rev: 0, img: 'red-rose-cascade', msg: "Heart cakes are back for Valentine's Day. Order by Feb 10." }
 ];
+const IDEAS = [
+  ['red-rose-cascade', "Valentine's Day", 'Feb 14', 'Send by Jan 27', "Hi {first}! Heart cakes are back for Valentine's Day at Frenchy's. Order by Feb 10 for pickup on the 13th or 14th: frenchycakes.com"],
+  ['sugar-flower-garden', "Mother's Day", 'May 10', 'Send by Apr 20', "Hi {first}! Mother's Day is May 10. Sugar flower cakes book up fast, so order yours early: frenchycakes.com"],
+  ['tasting-box', 'Wedding tastings', 'Spring season', 'Send in January', 'Hi {first}! Planning a wedding this year? Our tasting box has 6 flavors to try at home: frenchycakes.com'],
+  ['coconut-sweetbread', 'New flavor', 'Any time', 'When it launches', 'Hi {first}! New at Frenchy’s: coconut sweetbread, baked fresh Saturdays. Come try a slice: frenchycakes.com']
+];
+const CH_ICON = { Email: 'M3 6.5h14v9H3z M3 7l7 5 7-5', Text: 'M4 5h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z' };
+function ChIcons({ ch }) {
+  return <span className="cp-ch">{['Email', 'Text'].filter((k) => ch.includes(k)).map((k) => <svg key={k} width="15" height="15" viewBox="0 0 20 20" aria-label={k}><path d={CH_ICON[k]} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>)}{ch}</span>;
+}
 
 export function Campaigns({ setToast }) {
   const [cs, setCs] = useState(START_CAMPAIGNS);
   const [mk, setMk] = useState(null);
+  const done = cs.filter((c) => c.sent > 0);
+  const rev = done.reduce((a, c) => a + c.rev, 0), ords = done.reduce((a, c) => a + c.orders, 0);
+  const maxRev = Math.max(...done.map((c) => c.rev), 1);
+  const upcoming = [
+    ...cs.filter((c) => c.st === 'Scheduled').map((c) => ['Dec', '12', c.name, 'Email to ' + c.aud.toLowerCase(), c]),
+    ['Jan', '1', 'Birthday reminder', 'Automatic text, 6 birthdays in January', null],
+    ...cs.filter((c) => c.st === 'Draft').slice(0, 1).map((c) => ['Jan', '27', c.name, 'Draft. Best sent 2 weeks before', c])
+  ];
   return (
     <div className="fd-fade">
       <div className="fd-head"><div><h1 className="fd-h1">Campaigns</h1><p className="fd-sub">Bring people back for birthdays, holidays and new flavors. Sent from your shop name.</p></div>
         <button type="button" className="fd-btn primary" onClick={() => setMk({ name: '', aud: 'regulars', ch: 'text', msg: "Hi {first}! Valentine's heart cakes are back at Frenchy's. Order by Feb 10 for pickup on the 13th or 14th: frenchycakes.com", when: 'now' })}>New campaign</button></div>
-      <div className="fd-tiles">
-        {[['#2E7D4F', 'Orders from campaigns', 16, 'Since October'], ['#4F1427', 'Sales from campaigns', 2755, 'Since October'], ['#B32359', 'Open rate', 71, 'Of everyone who got one'], ['#B7791F', 'Unsubscribed', 1, 'Of 58 people']].map(([c, t, v, s]) => (
-          <div className="fd-tile" key={t}><span className="fd-dot" style={{ color: '#4A1F2E' }}><i style={{ background: c }} />{t}</span><span className="fd-serif" style={{ fontSize: 32, lineHeight: 1.2 }}><Num v={v} f={t.startsWith('Sales') ? money : t === 'Open rate' ? (n) => Math.round(n) + '%' : (n) => Math.round(n)} /></span><small>{s}</small></div>
+
+      <div className="rv-top">
+        <section className="rv-score cp-hero">
+          <div className="cp-big">
+            <p className="rv-kick">Sales from campaigns since October</p>
+            <p className="rv-num cp-money"><Num v={rev + 0} f={money} /></p>
+            <div className="cp-mini">
+              <span><b>{ords}</b>orders</span><span><b>71%</b>opened</span><span><b>1</b>unsubscribed</span>
+            </div>
+          </div>
+          <div className="cp-bars">
+            <p className="rv-kick">What each one brought in</p>
+            {done.map((c) => (
+              <div key={c.id} className="cp-bar">
+                <span>{c.name}<small>{c.orders} orders</small></span>
+                <i><b style={{ width: `${(c.rev / maxRev) * 100}%` }} /></i>
+                <em>{money(c.rev)}</em>
+              </div>
+            ))}
+            <p className="rv-note" style={{ marginTop: 14 }}>The birthday text pays for itself every month. It runs on its own.</p>
+          </div>
+        </section>
+        <section className="rv-ask">
+          <h2 className="fd-serif fd-h2">Coming up</h2>
+          <ol className="cp-cal">
+            {upcoming.map(([m, d, t, sub, c], i) => (
+              <li key={i}>
+                <span className="cp-date"><small>{m}</small><b>{d}</b></span>
+                <span className="cp-what"><b>{t}</b><small>{sub}</small></span>
+                {c && c.st === 'Draft' && <button type="button" className="rv-replybtn" style={{ margin: 0 }} onClick={() => setMk({ name: c.name, aud: 'all', ch: 'both', msg: "Hi {first}! Heart cakes are back for Valentine's Day. Order yours: frenchycakes.com", when: 'later', id: c.id })}>Finish →</button>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+
+      <div className="rv-listhead"><h2 className="fd-serif" style={{ margin: 0, fontSize: 30 }}>Your campaigns</h2></div>
+      <div className="cp-grid">
+        {cs.map((c) => {
+          const pct = c.sent ? Math.round((c.open / c.sent) * 100) : 0;
+          return (
+            <article key={c.id} className={'cp-card ' + c.st.toLowerCase()}>
+              <div className="cp-img"><img src={`/images/${c.img || 'tasting-box'}.jpg`} alt="" /><span className={'fd-cst ' + c.st.toLowerCase()}>{c.st}</span></div>
+              <div className="cp-body">
+                <ChIcons ch={c.ch} />
+                <h3 className="fd-serif">{c.name}</h3>
+                <p className="cp-when">{c.st === 'Sent' ? 'Sent ' : ''}{c.when} · {c.aud}</p>
+                {c.msg && <p className="cp-msg">{c.msg.replace('{first}', 'Sumbo')}</p>}
+                {c.sent > 0 ? (
+                  <div className="cp-stats">
+                    <div className="cp-open"><span>{pct}% {c.ch === 'Text' ? 'delivered' : 'opened'}</span><i><b style={{ width: pct + '%' }} /></i></div>
+                    <span><b>{c.sent}</b>sent</span><span><b>{c.orders}</b>orders</span><span><b>{money(c.rev)}</b>sales</span>
+                  </div>
+                ) : (
+                  <div className="cp-actions">
+                    {c.st === 'Draft' && <button type="button" className="fd-btn sm primary" onClick={() => setMk({ name: c.name, aud: 'all', ch: 'both', msg: "Hi {first}! Heart cakes are back for Valentine's Day. Order yours: frenchycakes.com", when: 'later', id: c.id })}>Finish and send</button>}
+                    {c.st === 'Scheduled' && <button type="button" className="fd-btn sm" onClick={() => { setCs(cs.map((x) => (x.id === c.id ? { ...x, st: 'Draft', when: 'Not scheduled' } : x))); setToast('Unscheduled. Saved as a draft.'); }}>Unschedule</button>}
+                    {c.st === 'Scheduled' && <span className="cp-reach">Goes to 9 people</span>}
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="rv-listhead"><h2 className="fd-serif" style={{ margin: 0, fontSize: 30 }}>Ideas for next</h2><small className="fd-note">Tap one to start with the message written</small></div>
+      <div className="cp-ideas">
+        {IDEAS.map(([img, t, d, by, msg]) => (
+          <button key={t} type="button" className="cp-idea" onClick={() => setMk({ name: t, aud: 'all', ch: 'both', msg, when: 'later' })}>
+            <img src={`/images/${img}.jpg`} alt="" />
+            <span><b className="fd-serif">{t}</b><small>{d} · {by}</small></span>
+          </button>
         ))}
       </div>
-      <div className="fd-camps">
-        {cs.map((c) => (
-          <article key={c.id} className="fd-box fd-camp">
-            <header><span className={'fd-cst ' + c.st.toLowerCase()}>{c.st}</span><small>{c.ch} · {c.aud}</small></header>
-            <h3 className="fd-serif">{c.name}</h3>
-            <p className="fd-note" style={{ margin: 0 }}>{c.when}</p>
-            {c.sent > 0 ? <div className="fd-cstats"><span><b>{c.sent}</b>sent</span><span><b>{Math.round((c.open / c.sent) * 100)}%</b>{c.ch === 'Text' ? 'delivered' : 'opened'}</span><span><b>{c.orders}</b>orders</span><span><b>{money(c.rev)}</b>sales</span></div>
-              : <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>{c.st === 'Draft' && <button type="button" className="fd-btn sm primary" onClick={() => setMk({ name: c.name, aud: 'all', ch: 'both', msg: "Hi {first}! Heart cakes are back for Valentine's Day. Order yours: frenchycakes.com", when: 'later', id: c.id })}>Finish and send</button>}{c.st === 'Scheduled' && <button type="button" className="fd-btn sm" onClick={() => { setCs(cs.map((x) => (x.id === c.id ? { ...x, st: 'Draft', when: 'Not scheduled' } : x))); setToast('Unscheduled. Saved as a draft.'); }}>Unschedule</button>}</div>}
-          </article>
-        ))}
-      </div>
-      {mk && <CampaignModal c={mk} onClose={() => setMk(null)} onSend={(c) => { const a = AUD.find((x) => x[0] === c.aud); const row = { id: c.id || Date.now(), name: c.name || 'New campaign', ch: c.ch === 'both' ? 'Email and text' : c.ch === 'text' ? 'Text' : 'Email', aud: a[1], st: c.when === 'now' ? 'Sent' : 'Scheduled', when: c.when === 'now' ? `Dec ${TODAY.d}` : 'Sat, Dec 12, 10am', sent: c.when === 'now' ? a[2] : 0, open: 0, orders: 0, rev: 0 }; setCs(c.id ? cs.map((x) => (x.id === c.id ? row : x)) : [row, ...cs]); setMk(null); setToast(c.when === 'now' ? `Sent to ${a[2]} people.` : 'Scheduled for Saturday at 10am.'); }} />}
+      {mk && <CampaignModal c={mk} onClose={() => setMk(null)} onSend={(c) => { const a = AUD.find((x) => x[0] === c.aud); const idea = IDEAS.find((x) => x[1] === c.name); const old = cs.find((x) => x.id === c.id); const row = { id: c.id || Date.now(), name: c.name || 'New campaign', ch: c.ch === 'both' ? 'Email and text' : c.ch === 'text' ? 'Text' : 'Email', aud: a[1], st: c.when === 'now' ? 'Sent' : 'Scheduled', when: c.when === 'now' ? `Dec ${TODAY.d}` : 'Sat, Dec 12, 10am', sent: c.when === 'now' ? a[2] : 0, open: 0, orders: 0, rev: 0, img: (old && old.img) || (idea && idea[0]) || 'tasting-box', msg: c.msg }; setCs(c.id ? cs.map((x) => (x.id === c.id ? row : x)) : [row, ...cs]); setMk(null); setToast(c.when === 'now' ? `Sent to ${a[2]} people.` : 'Scheduled for Saturday at 10am.'); }} />}
     </div>
   );
 }
@@ -804,45 +881,103 @@ function CampaignModal({ c: c0, onClose, onSend }) {
   );
 }
 
+const G_STATS = [['Profile views', 2940, 12, [38, 42, 40, 47, 51, 49, 58]], ['Website clicks', 214, 18, [20, 22, 25, 24, 28, 31, 34]], ['Calls', 96, 9, [10, 12, 11, 13, 14, 13, 16]], ['Directions', 131, -4, [22, 21, 20, 19, 20, 18, 17]]];
+function Spark({ pts, up }) {
+  const mx = Math.max(...pts), mn = Math.min(...pts), w = 84, h = 28;
+  const d = pts.map((v, i) => `${i ? 'L' : 'M'}${(i / (pts.length - 1)) * w} ${h - 3 - ((v - mn) / (mx - mn || 1)) * (h - 6)}`).join(' ');
+  return <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true"><path d={d} fill="none" stroke={up ? '#F2C766' : '#F3C9D6'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
 export function Google({ setToast }) {
   const [chk, setChk] = useState({ hours: true, photos: true, site: true, xmas: false, products: false, posts: false });
   const ITEMS = [['hours', 'Opening hours', 'Mon to Sat, 10am to 5pm'], ['photos', '42 photos', 'Add a new cake photo every week'], ['site', 'Website and order link', 'frenchycakes.com'], ['xmas', 'Christmas hours', 'Dec 24 until 2pm, closed Dec 25'], ['products', 'Products', 'Show pies, tasting box and sugar flowers on Google'], ['posts', 'Weekly post', 'Keeps your profile active']];
   const done = Object.values(chk).filter(Boolean).length;
   const [post, setPost] = useState('Christmas fruit cakes and sweet potato pies are ready for preorder. Pickup Dec 22 to 24 at 1333 Remsen Ave.');
+  const [pimg, setPimg] = useState('christmas-fruit-cake');
   const TERMS = [['custom cakes brooklyn', 4, 2], ['cake shop east flatbush', 1, 0], ['wedding cakes brooklyn', 7, 3], ['sugar flower cake nyc', 11, -1], ['birthday cake near me', 3, 1], ['caribbean black cake brooklyn', 2, 4]];
+  const pct = Math.round((done / ITEMS.length) * 100);
   return (
     <div className="fd-fade">
       <div className="fd-head"><div><h1 className="fd-h1">Google and search</h1><p className="fd-sub">How people find you on Google Maps and Search, and what to fix next.</p></div><span className="fd-stripe"><i />Google profile verified <small>Demo data</small></span></div>
-      <div className="fd-split" style={{ marginTop: 20, alignItems: 'start' }}>
-        <section className="fd-box">
-          <div style={{ display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
-            <Ring pct={done / ITEMS.length} size={120} stroke={12}><span className="fd-serif" style={{ fontSize: 30 }}>{Math.round((done / ITEMS.length) * 100)}%</span></Ring>
-            <div style={{ flex: 1, minWidth: 200 }}><h2 className="fd-serif" style={{ margin: 0, fontSize: 26 }}>Profile strength</h2><p className="fd-note" style={{ margin: '4px 0 0' }}>Complete profiles show up more on Maps. {ITEMS.length - done} things left.</p></div>
+
+      <section className="rv-score gg-stats" aria-label="Last 28 days on Google">
+        <p className="rv-kick" style={{ gridColumn: '1/-1' }}>Last 28 days on Google</p>
+        {G_STATS.map(([t, v, d, pts]) => (
+          <div key={t} className="gg-stat">
+            <small>{t}</small>
+            <b className="fd-serif"><Num v={v} /></b>
+            <span className={d >= 0 ? 'up' : 'down'}>{d >= 0 ? '▲' : '▼'} {Math.abs(d)}%</span>
+            <Spark pts={pts} up={d >= 0} />
           </div>
-          {ITEMS.map(([k, t, s]) => (
-            <div className="fd-row" key={k}>
-              <span style={{ display: 'flex', gap: 12, alignItems: 'center' }}><span className={'fd-tick' + (chk[k] ? ' on' : '')} aria-hidden="true">{chk[k] ? '✓' : ''}</span><span><b>{t}</b><small>{s}</small></span></span>
-              {!chk[k] && <BusyButton className="fd-btn sm primary" onClick={() => { setChk({ ...chk, [k]: true }); setToast(`${t} updated on Google.`); }}>Fix it</BusyButton>}
+        ))}
+      </section>
+
+      <div className="gg-row">
+        <section className="gg-maps" aria-label="How you look on Google Maps">
+          <p className="rv-kick" style={{ color: '#B32359' }}>How you look on Google Maps</p>
+          <div className="gg-card">
+            <div className="gg-photos"><img src="/images/hero-peonies.jpg" alt="" /><img src="/images/royal-crown.jpg" alt="" /><img src="/images/christmas-fruit-cake.jpg" alt="" /></div>
+            <div className="gg-info">
+              <h3>Frenchy's Cake Designs</h3>
+              <p className="gg-rate"><b>4.9</b> <Stars n={5} size={13} /> <span>(87)</span></p>
+              <p>Cake shop · 1333 Remsen Ave, Brooklyn</p>
+              <p><span className="gg-open">Open</span> · Closes 5 PM</p>
+              <div className="gg-btns">{['Directions', 'Call', 'Website', 'Order'].map((b, i) => <span key={b} className={i === 3 ? 'on' : ''}>{b}</span>)}</div>
             </div>
-          ))}
+          </div>
+          <p className="gg-note">The <b>Order</b> button opens your cake builder. <b>58 people</b> tapped it this month, and 11 sent a request.</p>
         </section>
-        <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
-          <section className="fd-box">
-            <h2 className="fd-serif fd-h2">Where you rank <small>Last 28 days</small></h2>
-            {TERMS.map(([t, r, d]) => <div className="fd-row" key={t}><span><b>{t}</b></span><span style={{ display: 'flex', gap: 12, alignItems: 'center' }}><span className="fd-rank">#{r}</span><small style={{ color: d > 0 ? '#2E7D4F' : d < 0 ? '#B32359' : '#8A4459', fontWeight: 700, minWidth: 30 }}>{d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '–'}</small></span></div>)}
-          </section>
-          <section className="fd-box">
-            <h2 className="fd-serif fd-h2">Post to Google</h2>
-            <textarea className="fd-in" rows={3} value={post} onChange={(e) => setPost(e.target.value)} />
-            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><BusyButton className="fd-btn primary sm" onClick={() => { setChk({ ...chk, posts: true }); setToast('Posted to your Google profile.'); }}>Post</BusyButton><button type="button" className="fd-btn sm" onClick={() => setToast('Pick a photo from Cake photos during setup.')}>Add a photo</button></div>
-          </section>
-          <section className="fd-box">
-            <h2 className="fd-serif fd-h2">Website health</h2>
-            <div className="fd-kv"><span>Speed on phones</span><b>96 out of 100</b></div>
-            <div className="fd-kv"><span>Pages on Google</span><b>6 of 6</b></div>
-            <div className="fd-kv"><span>Visits this month</span><b>1,284, up 18%</b></div>
-          </section>
-        </div>
+        <section className="rv-ask gg-strength">
+          <div style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+            <Ring pct={done / ITEMS.length} size={104} stroke={11}><span className="fd-serif" style={{ fontSize: 28 }}>{pct}%</span></Ring>
+            <div><h2 className="fd-serif" style={{ margin: 0, fontSize: 28 }}>Profile strength</h2><p className="fd-note" style={{ margin: '4px 0 0' }}>{ITEMS.length - done ? `${ITEMS.length - done} things left. Complete profiles show up more on Maps.` : 'All done. Keep posting weekly.'}</p></div>
+          </div>
+          <div className="gg-checks">
+            {ITEMS.map(([k, t, s]) => (
+              <div className={'gg-check' + (chk[k] ? ' on' : '')} key={k}>
+                <span className="gg-tick" aria-hidden="true">{chk[k] ? <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.3l2.2 2.2 4.8-5" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}</span>
+                <span><b>{t}</b><small>{s}</small></span>
+                {!chk[k] && <BusyButton className="fd-btn sm primary" onClick={() => { setChk({ ...chk, [k]: true }); setToast(`${t} updated on Google.`); }}>Fix it</BusyButton>}
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="gg-row two">
+        <section className="rv-ask">
+          <h2 className="fd-serif fd-h2" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>Where you rank <small className="fd-note">Last 28 days</small></h2>
+          <div className="gg-ranks">
+            {TERMS.map(([t, r, d]) => (
+              <div className="gg-rank" key={t}>
+                <span className={'gg-pos' + (r <= 3 ? ' top' : r <= 10 ? ' mid' : '')}>{r}</span>
+                <span className="gg-term"><b>{t}</b><i><b style={{ left: `${Math.min(100, ((r - 1) / 19) * 100)}%` }} /></i></span>
+                <small className={d > 0 ? 'up' : d < 0 ? 'down' : ''}>{d > 0 ? `▲ ${d}` : d < 0 ? `▼ ${-d}` : 'Same'}</small>
+              </div>
+            ))}
+          </div>
+          <p className="fd-note" style={{ margin: '12px 0 0' }}>Gold means top 3, the spots people actually tap.</p>
+        </section>
+        <section className="rv-ask">
+          <h2 className="fd-serif fd-h2">Post to Google</h2>
+          <div className="gg-post">
+            <img src={`/images/${pimg}.jpg`} alt="" />
+            <div>
+              <p className="gg-from"><span className="gg-logo" />Frenchy's Cake Designs <small>· Just now</small></p>
+              <textarea className="gg-ta" rows={4} value={post} onChange={(e) => setPost(e.target.value)} aria-label="Post text" />
+              <span className="gg-cta">Order online</span>
+            </div>
+          </div>
+          <div className="gg-pick">
+            {['christmas-fruit-cake', 'sweet-potato-pie', 'peach-pie', 'coconut-sweetbread', 'sugar-rose'].map((im) => <button key={im} type="button" aria-pressed={pimg === im} aria-label={im.replace(/-/g, ' ')} onClick={() => setPimg(im)}><img src={`/images/${im}.jpg`} alt="" /></button>)}
+            <BusyButton className="fd-btn primary sm" style={{ marginLeft: 'auto' }} onClick={() => { setChk({ ...chk, posts: true }); setToast('Posted to your Google profile.'); }}>Post</BusyButton>
+          </div>
+          <div className="gg-health">
+            {[['Speed on phones', 96, '96/100'], ['Pages on Google', 100, '6 of 6'], ['Visits this month', 78, '1,284 · up 18%']].map(([t, v, l]) => (
+              <div key={t}><small>{t}</small><b>{l}</b><i><b style={{ width: v + '%' }} /></i></div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
