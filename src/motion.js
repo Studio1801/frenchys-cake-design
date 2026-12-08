@@ -54,7 +54,7 @@ const ready = new WeakSet();
 const tracked = new Set();
 function look(el) {
   const c = getComputedStyle(el);
-  return { bg: c.backgroundColor, img: c.backgroundImage, sh: c.boxShadow, bc: c.borderTopColor, bw: c.borderTopWidth, bbc: c.borderBottomColor, bbw: c.borderBottomWidth, r: c.borderRadius };
+  return { ul: c.textDecorationLine.includes('underline') && c.textDecorationColor !== 'rgba(0, 0, 0, 0)', ulc: c.textDecorationColor, ult: c.textDecorationThickness, ulo: c.textUnderlineOffset, bg: c.backgroundColor, img: c.backgroundImage, sh: c.boxShadow, bc: c.borderTopColor, bw: c.borderTopWidth, bbc: c.borderBottomColor, bbw: c.borderBottomWidth, r: c.borderRadius };
 }
 function sync(box) {
   if (!box.isConnected) { tracked.delete(box); return; }
@@ -74,10 +74,21 @@ function sync(box) {
   const bgDiff = A.bg !== B.bg || A.img !== B.img || A.sh !== B.sh;
   const bdDiff = A.bc !== B.bc && parseFloat(A.bw) > 0;
   const lineDiff = !bgDiff && A.bbc !== B.bbc && parseFloat(A.bbw) > 0;
+  const ulDiff = !bgDiff && !lineDiff && A.ul && !B.ul;
   const settle = () => { getComputedStyle(act).backgroundColor; box.removeAttribute('data-slide-measure'); };
-  if ((!bgDiff && !lineDiff && !bdDiff) || !same) { box.removeAttribute('data-slide'); settle(); return; }
+  if ((!bgDiff && !lineDiff && !bdDiff && !ulDiff) || !same) { box.removeAttribute('data-slide'); settle(); return; }
   if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
-  const br = box.getBoundingClientRect(), ar = act.getBoundingClientRect();
+  const br = box.getBoundingClientRect();
+  let ar = act.getBoundingClientRect();
+  if (ulDiff) {
+    // underline under the words, not the button box
+    const rg = document.createRange(); rg.selectNodeContents(act);
+    const tr = rg.getBoundingClientRect();
+    const fs = parseFloat(getComputedStyle(act).fontSize) || 16;
+    const off = parseFloat(A.ulo) || 3, th = parseFloat(A.ult) || 1;
+    const base = tr.bottom - fs * 0.22;
+    ar = { left: tr.left, top: tr.top, width: tr.width, height: base + off + th - tr.top };
+  }
   const s = box.style;
   s.setProperty('--sx', `${ar.left - br.left - box.clientLeft + box.scrollLeft}px`);
   s.setProperty('--sy', `${ar.top - br.top - box.clientTop + box.scrollTop}px`);
@@ -88,9 +99,9 @@ function sync(box) {
   s.setProperty('--sshadow', bgDiff ? A.sh : 'none');
   s.setProperty('--sr', A.r);
   s.setProperty('--sbd', bdDiff ? `${A.bw} solid ${A.bc}` : '0 solid transparent');
-  s.setProperty('--sline', lineDiff ? `${A.bbw} solid ${A.bbc}` : '0 solid transparent');
+  s.setProperty('--sline', lineDiff ? `${A.bbw} solid ${A.bbc}` : ulDiff ? `${parseFloat(A.ult) || 1}px solid ${A.ulc}` : '0 solid transparent');
   s.setProperty('--so', '1');
-  box.setAttribute('data-slide', lineDiff ? 'line' : bdDiff && !bgDiff ? 'border' : 'bg');
+  box.setAttribute('data-slide', ulDiff ? 'ul' : lineDiff ? 'line' : bdDiff && !bgDiff ? 'border' : 'bg');
   box.setAttribute('data-slide-on', '');
   settle();
   if (!ready.has(box)) { ready.add(box); requestAnimationFrame(() => requestAnimationFrame(() => box.setAttribute('data-slide-ready', ''))); }

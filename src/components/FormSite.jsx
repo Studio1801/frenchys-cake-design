@@ -478,7 +478,7 @@ export function Website({ setToast, catalog, setCatalog }) {
           <div className={'fd-site ' + device}>
             <div className="fd-site-in">
               {s.barOn && <div className="fs-bar">{s.bar}</div>}
-              <div className="fs-head"><span className="fs-logo">FRENCHY'S</span>{device !== 'phone' && <span className="fs-nav">Shop cakes · Build a cake · Weddings · Tastings · FAQ</span>}</div>
+              <div className="fs-head"><span className="fs-logo">FRENCHY<span className="fd-apos">’</span>S</span>{device !== 'phone' && <span className="fs-nav">Shop cakes · Build a cake · Weddings · Tastings · FAQ</span>}</div>
               <div className="fs-hero"><img src={`/images/${s.hero}.jpg`} alt="" /><div><h2>{s.headline}</h2><span className="fs-cta">{s.button}</span></div></div>
               <h3 className="fs-h">Bestsellers</h3>
               <div className="fs-best">{best.map(([img, n, p]) => <div key={img}><img src={`/images/${img}.jpg`} alt="" /><b>{n}</b><small>${p}</small></div>)}</div>

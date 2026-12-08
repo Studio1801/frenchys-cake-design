@@ -48,7 +48,7 @@ export function Inbox({ orders, update: updOrder, setOpen, setComposeFor, setToa
       </div>
       <div className="fd-inbox">
         <aside className="fd-ilist">
-          <div className="fd-seg" style={{ margin: '0 0 10px' }}>{[['all', 'All'], ['unread', 'Unread'], ['chat', 'Chat'], ['text', 'Text'], ['ig', 'Instagram'], ['email', 'Email']].map(([k, l]) => <button key={k} type="button" aria-pressed={ch === k} onClick={() => setCh(k)}>{l}</button>)}</div>
+          <div className="fd-seg fd-seg-tight" style={{ margin: '0 0 10px' }}>{[['all', 'All'], ['unread', 'Unread'], ['chat', 'Chat'], ['text', 'Text'], ['ig', 'Instagram'], ['email', 'Email']].map(([k, l]) => <button key={k} type="button" aria-pressed={ch === k} onClick={() => setCh(k)}>{l}</button>)}</div>
           {list.length === 0 && <p className="fd-note">Nothing here.</p>}
           {list.map(({ o, last, unread }) => (
             <button key={o.id} type="button" className={'fd-ithread' + (sel === o.id ? ' on' : '')} onClick={() => setSel(o.id)}>
