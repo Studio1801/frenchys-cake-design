@@ -383,7 +383,7 @@ export function Website({ setToast, catalog, setCatalog }) {
   const [s, setS] = useState(() => ({ ...START_SITE, ...SITE_DEFAULT, ...(read(KEYS.site) || {}) }));
   const [sub, setSub] = useState('top');
   const [changes, setChanges] = useState(0);
-  const [device, setDevice] = useState('desktop');
+  const [device, setDevice] = useState(() => (window.innerWidth < 760 ? 'phone' : 'desktop'));
   const set = (patch) => { setS({ ...s, ...patch }); setChanges((c) => c + 1); };
   const shopItems = (catalog || []).filter((c) => c.online);
   const best = shopItems.filter((c) => c.home).slice(0, 4).map((c) => [c.img || 'tasting-box', c.n, Number.isInteger(c.p) ? String(c.p) : c.p.toFixed(2)]);

@@ -75,6 +75,14 @@ const NAV = [
   ['holiday', 'Holiday menu'],
   ['online', 'Website', [['site', 'Homepage'], ['form', 'Order form'], ['menu', 'Menu and hours'], ['gallery', 'Cake photos']]]
 ];
+const ico = (d) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+// Phone bottom bar: the four places Frenchy goes all day. Everything else sits under More.
+const MOB = [
+  ['week', 'This week', ico(<><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M8 3v4M16 3v4M4 10h16" /></>)],
+  ['inbox', 'Inbox', ico(<><path d="M4 13l2.5-7h11l2.5 7v5a1 1 0 01-1 1H5a1 1 0 01-1-1z" /><path d="M4 13h4.5a3.5 3.5 0 007 0H20" /></>)],
+  ['orders-g', 'Orders', ico(<><path d="M7 4h10a1 1 0 011 1v15l-3-2-3 2-3-2-3 2V5a1 1 0 011-1z" /><path d="M9.5 9h5M9.5 12.5h5" /></>)],
+  ['kitchen', 'Kitchen', ico(<><path d="M5 11h14v7a2 2 0 01-2 2H7a2 2 0 01-2-2z" /><path d="M5 11c0-3 3-4.5 7-4.5s7 1.5 7 4.5M12 6.5V4" /></>)]
+];
 const PAGES = NAV.flatMap(([k, l, parts]) => (parts ? parts.map(([pk, pl]) => [pk, pl, k]) : [[k, l, k]])).concat([['settings', 'Settings', 'settings']]);
 const TABS = PAGES;
 const groupOf = (page) => (PAGES.find((p) => p[0] === page) || [0, 0, 'week'])[2];
@@ -203,6 +211,7 @@ export default function Dashboard() {
   const [flash, setFlash] = useState(null);
   const [taking, setTaking] = useState(() => (read(KEYS.menu) || {}).taking !== false);
   const [paused, setPaused] = useState(() => saved?.paused || { Mango: true, 'Eggnog mousse': true });
+  const [more, setMore] = useState(false);
 
   // Save every change and share it with the site and other devices. Skip the first render so a
   // fresh device never overwrites the shared order book with the starting sample data.
@@ -272,7 +281,7 @@ export default function Dashboard() {
     const k = (e) => {
       const typing = /input|textarea|select/i.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); return; }
-      if (e.key === 'Escape') { setShowBell(false); return; }
+      if (e.key === 'Escape') { setShowBell(false); setMore(false); return; }
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '/') { e.preventDefault(); setPalette(true); }
       if (e.key === 'n') { e.preventDefault(); setShowNew(true); }
@@ -341,8 +350,8 @@ export default function Dashboard() {
             <div className="fd-brand">
               <span className="fd-logo" aria-hidden="true">F</span>
               <div>
-                <p className="fd-serif" style={{ margin: 0, fontSize: 22, lineHeight: 1.1 }}>Frenchy's Cake Designs</p>
-                <p style={{ margin: '3px 0 0', fontSize: 13.5, color: '#8A4459' }}>Order book for Frenchy</p>
+                <p className="fd-serif fd-brandname" style={{ margin: 0, fontSize: 22, lineHeight: 1.1 }}>Frenchy's<span className="fd-desk"> Cake Designs</span></p>
+                <p className="fd-desk" style={{ margin: '3px 0 0', fontSize: 13.5, color: '#8A4459' }}>Order book for Frenchy</p>
               </div>
             </div>
             <div className="fd-tools">
@@ -354,14 +363,14 @@ export default function Dashboard() {
                 </button>
                 {showBell && <Bell notes={notes} setNotes={setNotes} go={go} setOpen={setOpen} close={() => setShowBell(false)} />}
               </div>
-              <button type="button" className="fd-iconbtn" aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}>
+              <button type="button" className="fd-iconbtn fd-desk" aria-label="Settings" aria-current={tab === 'settings' ? 'page' : undefined} onClick={() => go('settings')}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>
               </button>
               <button type="button" role="switch" aria-checked={taking} onClick={() => { setTaking(!taking); setToast(taking ? 'Custom orders paused. The site now says you are booked up.' : 'Taking custom orders again.'); }} className="fd-switch">
                 <span className="track" style={{ background: taking ? '#2E7D4F' : '#D9B8C3' }}><span className="knob" style={{ left: taking ? 19 : 3 }} /></span>
                 <span className="lbl">{taking ? 'Taking orders' : 'Orders paused'}</span>
               </button>
-              <a href="/" target="_blank" rel="noreferrer" className="fd-link">View site</a>
+              <a href="/" target="_blank" rel="noreferrer" className="fd-link fd-desk">View site</a>
             </div>
           </div>
           <nav className="fd-tabs" aria-label="Sections" ref={navRef}>
@@ -376,6 +385,35 @@ export default function Dashboard() {
           </nav>
         </div>
       </header>
+
+      <nav className="fd-mnav" aria-label="Sections">
+        {MOB.map(([k, label, icon]) => {
+          const on = group === k && !more;
+          const ps = (NAV.find((n) => n[0] === k) || [])[2];
+          const badge = k === 'inbox' ? unread : k === 'orders-g' ? requests.length : 0;
+          return (
+            <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { setMore(false); go(ps ? (ps.some((p) => p[0] === tab) ? tab : ps[0][0]) : k); }}>
+              <span className="ic">{icon}{badge > 0 && <i>{badge}</i>}</span>{label}
+            </button>
+          );
+        })}
+        <button type="button" aria-expanded={more} aria-current={(!MOB.some((m) => m[0] === group) || more) ? 'page' : undefined} onClick={() => setMore(!more)}>
+          <span className="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg></span>More
+        </button>
+      </nav>
+      {more && (
+        <div className="fd-msheet-bg" onClick={() => setMore(false)}>
+          <div className="fd-msheet" role="dialog" aria-label="More sections" onClick={(e) => e.stopPropagation()}>
+            <span className="grab" aria-hidden="true" />
+            {NAV.filter((n) => !MOB.some((m) => m[0] === n[0])).concat([['settings', 'Settings']]).map(([k, label, ps]) => (
+              <button key={k} type="button" aria-current={group === k ? 'page' : undefined} onClick={() => { setMore(false); go(ps ? ps[0][0] : k); }}>
+                <b>{label}</b>{ps && <small>{ps.map((x) => x[1]).join(', ')}</small>}
+              </button>
+            ))}
+            <a href="/" target="_blank" rel="noreferrer" onClick={() => setMore(false)}><b>View your website</b><small>Opens in a new tab</small></a>
+          </div>
+        </div>
+      )}
 
       <main className="fd-wrap fd-main">
         {parts && (
