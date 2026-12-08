@@ -342,18 +342,21 @@ export default function Dashboard() {
     place(); window.addEventListener('resize', place); return () => window.removeEventListener('resize', place);
   }, [group, requests.length, unread]);
 
+  const nowNY = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const shopOpen = nowNY.getDay() !== 0 && nowNY.getHours() >= 10 && nowNY.getHours() < 17;
   return (
     <div className="fd">
       <header className="fd-band">
         <div className="fd-wrap">
           <div className="fd-top">
-            <div className="fd-brand">
-              <span className="fd-logo" aria-hidden="true">F</span>
-              <div>
-                <p className="fd-serif fd-brandname" style={{ margin: 0, fontSize: 22, lineHeight: 1.1 }}>Frenchy's<span className="fd-desk"> Cake Designs</span></p>
-                <p className="fd-desk" style={{ margin: '3px 0 0', fontSize: 13.5, color: '#8A4459' }}>Order book for Frenchy</p>
-              </div>
-            </div>
+            <a href="/" className="fd-brand" aria-label="Frenchy's Studio, open the website">
+              <span className="fd-mark">FRENCHY'S</span>
+              <span className="fd-rule" aria-hidden="true"></span>
+              <span className="fd-brandtext">
+                <span className="fd-studio">Studio</span>
+                <span className="fd-status fd-desk"><i className={shopOpen ? 'on' : ''} aria-hidden="true"></i>{shopOpen ? 'Shop open until 5pm' : 'Shop closed · opens 10am'}</span>
+              </span>
+            </a>
             <div className="fd-tools">
               <button type="button" className="fd-searchbtn" onClick={() => setPalette(true)} aria-label="Search, or press Command K"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg><span>Search</span><kbd>⌘K</kbd></button>
               <div style={{ position: 'relative' }}>

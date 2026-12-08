@@ -383,7 +383,7 @@ export function Website({ setToast, catalog, setCatalog }) {
   const [s, setS] = useState(() => ({ ...START_SITE, ...SITE_DEFAULT, ...(read(KEYS.site) || {}) }));
   const [sub, setSub] = useState('top');
   const [changes, setChanges] = useState(0);
-  const [device, setDevice] = useState(() => (window.innerWidth < 760 ? 'phone' : 'desktop'));
+  const [device, setDevice] = useState(() => (window.innerWidth < 760 ? 'phone' : window.innerWidth < 1100 ? 'tablet' : 'desktop'));
   const set = (patch) => { setS({ ...s, ...patch }); setChanges((c) => c + 1); };
   const shopItems = (catalog || []).filter((c) => c.online);
   const best = shopItems.filter((c) => c.home).slice(0, 4).map((c) => [c.img || 'tasting-box', c.n, Number.isInteger(c.p) ? String(c.p) : c.p.toFixed(2)]);
@@ -473,12 +473,12 @@ export function Website({ setToast, catalog, setCatalog }) {
         <div style={{ position: 'sticky', top: 16 }}>
           <div className="fd-prev-bar" style={{ marginBottom: 10, padding: 0 }}>
             <span style={{ fontSize: 13.5, color: '#8A4459' }}>Preview{changes ? ', not published yet' : ''}</span>
-            <div className="fd-seg" style={{ flex: 'none' }}>{[['desktop', 'Computer'], ['phone', 'Phone']].map(([k, l]) => <button key={k} type="button" aria-pressed={device === k} onClick={() => setDevice(k)}>{l}</button>)}</div>
+            <div className="fd-seg" style={{ flex: 'none' }}>{[['desktop', 'Computer'], ['tablet', 'iPad'], ['phone', 'Phone']].map(([k, l]) => <button key={k} type="button" aria-pressed={device === k} onClick={() => setDevice(k)}>{l}</button>)}</div>
           </div>
           <div className={'fd-site ' + device}>
             <div className="fd-site-in">
               {s.barOn && <div className="fs-bar">{s.bar}</div>}
-              <div className="fs-head"><span className="fs-logo">FRENCHY'S</span>{device === 'desktop' && <span className="fs-nav">Shop cakes · Build a cake · Weddings · Tastings · FAQ</span>}</div>
+              <div className="fs-head"><span className="fs-logo">FRENCHY'S</span>{device !== 'phone' && <span className="fs-nav">Shop cakes · Build a cake · Weddings · Tastings · FAQ</span>}</div>
               <div className="fs-hero"><img src={`/images/${s.hero}.jpg`} alt="" /><div><h2>{s.headline}</h2><span className="fs-cta">{s.button}</span></div></div>
               <h3 className="fs-h">Bestsellers</h3>
               <div className="fs-best">{best.map(([img, n, p]) => <div key={img}><img src={`/images/${img}.jpg`} alt="" /><b>{n}</b><small>${p}</small></div>)}</div>
