@@ -1025,7 +1025,7 @@ html,body{overflow-x:clip}
 @keyframes rvGrow{from{width:0}}
 .rv-months{grid-area:months;position:relative;border-top:1px solid rgba(255,244,246,.16);padding-top:20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 28px;align-items:end}
 .rv-kick{margin:0;font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#E7A3B8;grid-column:1/-1}
-.rv-cols{display:flex;align-items:flex-end;gap:10px;height:92px}
+.rv-mcols{display:flex;align-items:flex-end;gap:10px;height:92px}
 .rv-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;width:30px;gap:5px}
 .rv-col i{display:block;width:100%;border-radius:7px 7px 3px 3px;background:rgba(255,244,246,.2);min-height:6px;transform-origin:bottom;animation:rvRise .9s var(--ez) both}
 .rv-col.now i{background:#F2C766}
@@ -1062,9 +1062,24 @@ html,body{overflow-x:clip}
 .rv-who b{font-size:15px;color:#4A1F2E}
 .rv-who small{font-size:12.5px;color:#8A4459}
 .rv-flag{font-size:11px;font-weight:700;color:#8A5A10;background:#FCEFD6;border-radius:99px;padding:4px 9px;white-space:nowrap}
-.rv-text{margin:10px 0 0;font-family:'Instrument Serif',serif;font-size:21px;line-height:1.3;color:#4A1F2E}
+.rv-text{margin:10px 0 0;font-family:'Instrument Serif',serif;font-size:19px;line-height:1.32;color:#4A1F2E}
 .rv-bubble{position:relative;margin-top:16px;background:#FBEFF3;border-radius:16px 16px 16px 4px;padding:12px 14px;font-size:14px;line-height:1.5;color:#5B2B3B}
 .rv-bubble small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#B32359;margin-bottom:3px}
 .rv-replybtn{margin-top:14px;background:none;border:0;padding:6px 0;font:inherit;font-size:14px;font-weight:600;color:#B32359;cursor:pointer}
 .rv-replybtn:hover{text-decoration:underline;text-underline-offset:3px}
 .rv-empty{font-size:22px;color:#8A4459;font-style:italic}
+.rv-card.off{background:#FFFBFC;box-shadow:0 0 0 1px #F3D6DF}
+.rv-card.off .rv-text,.rv-card.off .rv-stars,.rv-card.off .rv-av{opacity:.55}
+.rv-flag.new{background:#B32359;color:#fff}
+.rv-bubble .rv-edit{position:absolute;top:9px;right:10px;background:none;border:0;font:inherit;font-size:12.5px;font-weight:600;color:#B32359;cursor:pointer;padding:2px 4px}
+.rv-bubble .rv-edit:hover{text-decoration:underline}
+.rv-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px dashed #F0CFDA}
+.rv-show{display:flex;align-items:center;gap:9px;font-size:13px;color:#7A3C50;font-weight:600}
+.rv-pin{display:inline-flex;align-items:center;gap:6px;background:none;border:1px solid #F0CFDA;border-radius:99px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:600;color:#B32359;cursor:pointer}
+.rv-pin.on{background:#FBE1E7;border-color:#FBE1E7;cursor:default}
+.rv-sitebar{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;background:#fff;border-radius:18px;padding:14px 18px;margin:0 0 16px;box-shadow:0 0 0 1px #F3D6DF}
+.rv-sitebar>span{flex:1 1 260px;display:flex;flex-direction:column}
+.rv-sitebar b{font-size:14.5px;color:#4A1F2E}
+.rv-sitebar small{font-size:13px;color:#8A4459}
+.rv-sitelink{font-size:13.5px;font-weight:600;color:#B32359;text-decoration:none}
+.rv-sitelink:hover{text-decoration:underline}

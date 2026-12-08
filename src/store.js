@@ -12,9 +12,10 @@ export const KEYS = {
   chatOut: 'frenchy-chat-out', // replies from the Inbox to website chat visitors
   chatIn: 'frenchy-chat-in', // this visitor's replies, as the site receives them
   studio: 'frenchy-studio-v4', // the order book: orders, messages, sales, settings
-  rewards: 'frenchy-rewards' // loyalty rewards already used
+  rewards: 'frenchy-rewards', // loyalty rewards already used
+  reviews: 'frenchy-reviews' // which Google reviews the site shows, the pinned one, and replies
 };
-const SYNCED = [KEYS.site, KEYS.menu, KEYS.catalog, KEYS.holiday, KEYS.chatOut, KEYS.studio, KEYS.rewards];
+const SYNCED = [KEYS.site, KEYS.menu, KEYS.catalog, KEYS.holiday, KEYS.chatOut, KEYS.studio, KEYS.rewards, KEYS.reviews];
 const API = '/api/sync';
 const META = 'frenchy-sync';
 const SEEN = 'frenchy-seen';

@@ -480,7 +480,7 @@ export default function Dashboard() {
 const START_NOTES = [
   { id: 'n1', text: 'Maria replied to your question', page: 'inbox', oid: 101, at: '2h ago', unread: true },
   { id: 'n2', text: 'Renee opened her quote', page: 'requests', oid: 4, at: 'Yesterday', unread: true },
-  { id: 'n3', text: 'New 5 star review from Grace', page: 'reviews', at: '2 days ago', unread: false },
+  { id: 'n3', text: 'New 5 star review from Grace, not on your website yet', page: 'reviews', at: '2 days ago', unread: false },
   { id: 'n4', text: '$612 paid out to Chase ending 2208', page: 'payments', at: '2 days ago', unread: false }
 ];
 const START_SALES = [

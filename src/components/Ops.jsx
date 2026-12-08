@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { KEYS, read, write } from '../store.js';
+import { KEYS, read, write, subscribe } from '../store.js';
+import { GOOGLE_REVIEWS, reviewState, saveReviews } from '../reviews.js';
 import { money, cents, first, initials, ST, Dot, Ring, Num, BusyButton, shortDate, MONTHS, DOW, TODAY, isPast, sortKey, deposit, mdLabel, addDays, sameDay, Switch, useExit } from './Dashboard.jsx';
 
 /* ======================================================================
@@ -591,13 +592,6 @@ function RefundModal({ t, onClose, onDone }) {
 /* ======================================================================
    MARKETING: reviews, campaigns, Google
    ====================================================================== */
-const REVIEWS = [
-  ['Grace A.', 5, '2 days ago', 'The baptism cake was even prettier than the picture. Delivery and setup were perfect.', null],
-  ['Victoria B.', 5, '4 days ago', 'Guava and cream cheese is my new favorite. Everyone asked where the cake was from.', 'Thank you Victoria! Guava is my favorite too.'],
-  ['Marcus B.', 5, '1 week ago', 'Ordered a graduation cake on short notice and it was perfect. Will be back.', null],
-  ['Darnell H.', 4, '3 weeks ago', 'Beautiful number cake and great taste. Pickup took a few minutes longer than planned.', 'Thank you Darnell, and sorry about the wait. Next time it will be boxed and ready.'],
-  ['Natia D.', 5, '1 month ago', 'Third year ordering for my daughter. Never disappoints.', null]
-];
 
 const RV_TONES = [['#FBE1E7', '#9E1F4E'], ['#E9E1F7', '#5B3E96'], ['#FCEBD6', '#8A4A16'], ['#DDEFE4', '#2F6A45'], ['#E1ECF7', '#2E5A86']];
 const RV_MONTHS = [['Jul', 2], ['Aug', 3], ['Sep', 4], ['Oct', 3], ['Nov', 5], ['Dec', 9]];
@@ -612,16 +606,23 @@ function Stars({ n, size = 15 }) {
 }
 
 export function Reviews({ auto, setAuto, setToast }) {
-  const [rs, setRs] = useState(REVIEWS);
+  const [st, setSt] = useState(reviewState);
+  useEffect(() => subscribe((k) => { if (!k || k === KEYS.reviews) setSt(reviewState()); }), []);
+  const save = (next) => { setSt(next); saveReviews(next); };
   const [reply, setReply] = useState(null);
   const [filter, setFilter] = useState('all');
+  const rs = GOOGLE_REVIEWS.map((r) => ({ ...r, reply: st.replies[r.id] || null, on: !st.hidden.includes(r.id), pin: st.pinned === r.id }));
+  const setReplyText = (id, v) => save({ ...st, replies: { ...st.replies, [id]: v } });
+  const toggleShow = (r) => { save({ ...st, hidden: r.on ? [...st.hidden, r.id] : st.hidden.filter((x) => x !== r.id), pinned: r.on && r.pin ? null : st.pinned }); setToast(r.on ? `${r.name.split(' ')[0]}'s review is off your website.` : `${r.name.split(' ')[0]}'s review is on your website now.`); };
+  const pin = (r) => { save({ ...st, pinned: r.id, hidden: st.hidden.filter((x) => x !== r.id) }); setToast(`${r.name.split(' ')[0]}'s review now leads the review wall on your website.`); };
   const dist = [[5, 79], [4, 6], [3, 1], [2, 0], [1, 1]];
   const sent = 31, left = 14, pct = Math.round((left / sent) * 100);
   const R = 46, C = 2 * Math.PI * R;
   const maxM = Math.max(...RV_MONTHS.map((m) => m[1]));
-  const needs = rs.filter((r) => !r[4]).length;
-  const shown = rs.map((r, i) => [r, i]).filter(([r]) => filter === 'all' || (filter === 'reply' ? !r[4] : r[1] < 5));
-  const feat = rs[1];
+  const needs = rs.filter((r) => !r.reply).length;
+  const onSite = rs.filter((r) => r.on).length;
+  const shown = rs.filter((r) => filter === 'all' || (filter === 'reply' ? !r.reply : filter === 'on' ? r.on : !r.on));
+  const feat = rs.find((r) => r.pin) || rs.find((r) => r.on) || rs[0];
   return (
     <div className="fd-fade">
       <div className="fd-head"><div><h1 className="fd-h1">Reviews</h1><p className="fd-sub">Your Google reviews, and the thank you notes that ask for them.</p></div>
@@ -641,7 +642,7 @@ export function Reviews({ auto, setAuto, setToast }) {
           </div>
           <div className="rv-months" aria-label="New reviews per month">
             <p className="rv-kick">New reviews by month</p>
-            <div className="rv-cols">
+            <div className="rv-mcols">
               {RV_MONTHS.map(([m, n], i) => (
                 <div key={m} className={'rv-col' + (i === RV_MONTHS.length - 1 ? ' now' : '')}><em>{n}</em><i style={{ height: `${(n / maxM) * 100}%` }} /><span>{m}</span></div>
               ))}
@@ -672,43 +673,59 @@ export function Reviews({ auto, setAuto, setToast }) {
       <figure className="rv-feat">
         <img src="/images/sugar-flower-garden.jpg" alt="" />
         <div>
-          <p className="rv-kick">Review of the week</p>
-          <blockquote className="fd-serif">“{feat[3]}”</blockquote>
-          <figcaption><Stars n={feat[1]} /> <b>{feat[0]}</b> · {feat[2]} on Google</figcaption>
+          <p className="rv-kick">Leads your website's review wall</p>
+          <blockquote className="fd-serif">“{feat.text.length > 170 ? feat.text.slice(0, feat.text.lastIndexOf(' ', 165)) + '…' : feat.text}”</blockquote>
+          <figcaption><Stars n={feat.stars} /> <b>{feat.name}</b> · {feat.when} on Google · <span>Pick another with the pin on any review below</span></figcaption>
         </div>
       </figure>
 
       <div className="rv-listhead">
         <h2 className="fd-serif" style={{ margin: 0, fontSize: 30 }}>Latest reviews</h2>
         <div className="fd-seg" style={{ flex: 'none' }}>
-          {[['all', 'All'], ['reply', `Needs a reply${needs ? ' · ' + needs : ''}`], ['low', 'Under 5 stars']].map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
+          {[['all', 'All'], ['on', `On website · ${onSite}`], ['off', `Hidden · ${rs.length - onSite}`], ['reply', `Needs a reply${needs ? ' · ' + needs : ''}`]].map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
         </div>
       </div>
+      <div className="rv-sitebar">
+        <span><b>Show your replies on the website</b><small>Your reply appears under the review on the homepage, like it does on Google.</small></span>
+        <Switch on={st.showReplies} label="Show your replies on the website" onClick={() => save({ ...st, showReplies: !st.showReplies })} />
+        <a className="rv-sitelink" href="/#reviews" target="_blank" rel="noreferrer">See it on your site ↗</a>
+      </div>
       <div className="rv-list">
-        {shown.map(([[n, st, w, t, r], i]) => {
-          const tone = RV_TONES[i % RV_TONES.length];
+        {shown.map((rv, i) => {
+          const tone = RV_TONES[GOOGLE_REVIEWS.indexOf(GOOGLE_REVIEWS.find((g) => g.id === rv.id)) % RV_TONES.length];
+          const editing = reply === rv.id;
           return (
-            <article key={i} className={'rv-card' + (!r ? ' open' : '')}>
+            <article key={rv.id} className={'rv-card' + (!rv.reply ? ' open' : '') + (!rv.on ? ' off' : '')}>
               <header>
-                <span className="rv-av" style={{ background: tone[0], color: tone[1] }}>{initials(n)}</span>
-                <span className="rv-who"><b>{n}</b><small>{w} on Google</small></span>
-                {!r && <span className="rv-flag">Needs a reply</span>}
+                <span className="rv-av" style={{ background: tone[0], color: tone[1] }}>{initials(rv.name)}</span>
+                <span className="rv-who"><b>{rv.name}</b><small>{rv.when} on Google{rv.tag ? ' · ' + rv.tag : ''}</small></span>
+                {rv.isNew && !rv.on ? <span className="rv-flag new">New</span> : !rv.reply && <span className="rv-flag">Needs a reply</span>}
               </header>
-              <Stars n={st} />
-              <p className="rv-text">{t}</p>
-              {r ? <div className="rv-bubble"><small>Your reply</small>{r}</div> : reply === i ? (
+              <Stars n={rv.stars} />
+              <p className="rv-text">{rv.text}</p>
+              {editing ? (
                 <div style={{ marginTop: 12 }}>
-                  <textarea className="fd-in" rows={3} defaultValue={`Thank you so much, ${n.split(' ')[0]}! It was a joy to make. See you for the next one.`} id={'rv' + i} />
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                    <BusyButton className="fd-btn sm primary" onClick={() => { const v = document.getElementById('rv' + i).value; setRs(rs.map((x, j) => (j === i ? [x[0], x[1], x[2], x[3], v] : x))); setReply(null); setToast('Reply posted to Google.'); }}>Post reply</BusyButton>
+                  <textarea className="fd-in" rows={3} defaultValue={rv.reply || `Thank you so much, ${rv.name.split(' ')[0]}! It was a joy to make. See you for the next one.`} id={'rv-' + rv.id} autoFocus />
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                    <BusyButton className="fd-btn sm primary" onClick={() => { const v = document.getElementById('rv-' + rv.id).value.trim(); setReplyText(rv.id, v || null); setReply(null); setToast(v ? (rv.reply ? 'Reply updated on Google and your website.' : 'Reply posted to Google.') : 'Reply removed.'); }}>{rv.reply ? 'Save reply' : 'Post reply'}</BusyButton>
                     <button type="button" className="fd-btn sm" onClick={() => setReply(null)}>Cancel</button>
+                    {rv.reply && <button type="button" className="fd-btn sm" style={{ marginLeft: 'auto' }} onClick={() => { setReplyText(rv.id, null); setReply(null); setToast('Reply removed from Google and your website.'); }}>Delete reply</button>}
                   </div>
                 </div>
-              ) : <button type="button" className="rv-replybtn" onClick={() => setReply(i)}>Write a reply →</button>}
+              ) : rv.reply ? (
+                <div className="rv-bubble"><small>Your reply</small>{rv.reply}<button type="button" className="rv-edit" onClick={() => setReply(rv.id)}>Edit</button></div>
+              ) : <button type="button" className="rv-replybtn" onClick={() => setReply(rv.id)}>Write a reply →</button>}
+              <footer className="rv-foot">
+                <label className="rv-show"><Switch on={rv.on} label={`Show ${rv.name} on the website`} onClick={() => toggleShow(rv)} /><span>{rv.on ? 'On your website' : 'Hidden from website'}</span></label>
+                <button type="button" className={'rv-pin' + (rv.pin ? ' on' : '')} aria-pressed={rv.pin} title={rv.pin ? 'Leads the review wall' : 'Put this first on the website'} onClick={() => !rv.pin && pin(rv)}>
+                  <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L10 14.5l-5.1 2.9 1.1-5.8-4.3-4 5.8-.7z" fill={rv.pin ? '#B32359' : 'none'} stroke="#B32359" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+                  {rv.pin ? 'Shown first' : 'Show first'}
+                </button>
+              </footer>
             </article>
           );
         })}
-        {!shown.length && <p className="rv-empty fd-serif">Nothing here. Every review has a reply.</p>}
+        {!shown.length && <p className="rv-empty fd-serif">Nothing here right now.</p>}
       </div>
     </div>
   );
